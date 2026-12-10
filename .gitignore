@@ -1,0 +1,36 @@
+# Environment / secrets (keep .env.example)
+.env
+*.env
+.env.backup
+.env.production
+/auth.json
+
+# Dependencies & build output
+/vendor
+/node_modules
+/public/build
+/public/hot
+/public/storage
+/storage/*.key
+/storage/pail
+
+# Local data
+legacy-data/
+*.sqlite
+*.sqlite-journal
+
+# Logs, caches, editors
+*.log
+.phpunit.result.cache
+/.phpunit.cache
+.phpactor.json
+/.fleet
+/.idea
+/.nova
+/.vscode
+/.zed
+Homestead.json
+Homestead.yaml
+.DS_Store
+Thumbs.db
+Desktop.ini
