@@ -27,12 +27,37 @@ class Order extends Model
         'refunded' => 'Refunded',
     ];
 
-    public const SHIPPING_ZONES = [
-        'phnom-penh' => ['label' => 'Phnom Penh (1–2 days)', 'fee' => 2.00],
-        'province' => ['label' => 'Other provinces (2–4 days)', 'fee' => 4.00],
-    ];
+    /** Delivery zones with fees and times from Admin → Settings. */
+    public static function shippingZones(): array
+    {
+        return [
+            'phnom-penh' => [
+                'name' => 'Phnom Penh',
+                'days' => setting('shipping_days_phnom_penh'),
+                'fee' => (float) setting('shipping_fee_phnom_penh'),
+            ],
+            'province' => [
+                'name' => 'Other provinces',
+                'days' => setting('shipping_days_province'),
+                'fee' => (float) setting('shipping_fee_province'),
+            ],
+        ];
+    }
 
-    public const FREE_SHIPPING_OVER = 75.00;
+    /** Payment methods switched on in Admin → Settings. */
+    public static function paymentMethods(): array
+    {
+        return array_filter(
+            self::PAYMENT_METHODS,
+            fn ($key) => (bool) setting('payment_'.$key),
+            ARRAY_FILTER_USE_KEY,
+        ) ?: ['cod' => self::PAYMENT_METHODS['cod']];
+    }
+
+    public static function freeShippingOver(): float
+    {
+        return (float) setting('free_shipping_over');
+    }
 
     protected $fillable = [
         'number', 'user_id', 'status', 'payment_method', 'payment_status',
@@ -66,6 +91,11 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    public function statusStep(): int
+    {
+        return (int) array_search($this->status, ['pending', 'processing', 'shipped', 'delivered'], true);
+    }
+
     public function statusLabel(): string
     {
         return self::STATUSES[$this->status] ?? ucfirst($this->status);
@@ -83,7 +113,9 @@ class Order extends Model
 
     public function zoneLabel(): string
     {
-        return self::SHIPPING_ZONES[$this->shipping_zone]['label'] ?? $this->shipping_zone;
+        $zone = self::shippingZones()[$this->shipping_zone] ?? null;
+
+        return $zone ? $zone['name'].' ('.$zone['days'].')' : $this->shipping_zone;
     }
 
     public function isCancellable(): bool
@@ -93,10 +125,12 @@ class Order extends Model
 
     public static function shippingFor(string $zone, float $subtotalAfterDiscount): float
     {
-        if ($subtotalAfterDiscount >= self::FREE_SHIPPING_OVER) {
+        $freeOver = self::freeShippingOver();
+        if ($freeOver > 0 && $subtotalAfterDiscount >= $freeOver) {
             return 0.0;
         }
+        $zones = self::shippingZones();
 
-        return self::SHIPPING_ZONES[$zone]['fee'] ?? self::SHIPPING_ZONES['province']['fee'];
+        return ($zones[$zone] ?? $zones['province'])['fee'];
     }
 }

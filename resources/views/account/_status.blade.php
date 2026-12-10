@@ -1,1 +1,1 @@
-<span class="status-pill status-{{ $status }}">{{ \App\Models\Order::STATUSES[$status] ?? $status }}</span>
+<span class="status status-{{ $status }}">{{ \App\Models\Order::STATUSES[$status] ?? $status }}</span>

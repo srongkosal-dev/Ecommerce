@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\Team;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -18,12 +19,12 @@ class ProductController extends Controller
 {
     public function index(Request $request): View
     {
-        $products = Product::with(['category', 'brand'])
+        $products = Product::with(['category', 'brand', 'images', 'variants'])
             ->when($request->filled('q'), fn ($q) => $q->where(fn ($w) => $w->where('name', 'like', '%'.$request->q.'%')->orWhere('sku', 'like', '%'.$request->q.'%')))
             ->when($request->filled('category'), fn ($q) => $q->where('category_id', $request->category))
-            ->when($request->stock === 'low', fn ($q) => $q->where('stock', '<=', 5))
+            ->when($request->stock === 'low', fn ($q) => $q->where('stock', '<=', (int) setting('low_stock_threshold')))
             ->when($request->stock === 'out', fn ($q) => $q->where('stock', 0))
-            ->latest()->paginate(15)->withQueryString();
+            ->latest()->paginate(20)->withQueryString();
 
         return view('admin.products.index', [
             'products' => $products,
@@ -38,29 +39,43 @@ class ProductController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $product = Product::create($this->validated($request));
+        $product = DB::transaction(function () use ($request) {
+            [$data, $variants] = $this->validated($request);
+            $product = Product::create($data);
+            $this->saveVariants($product, $variants);
+            $this->saveImages($request, $product);
 
-        return redirect()->route('admin.products.index')->with('success', "Product “{$product->name}” created.");
+            return $product;
+        });
+
+        return redirect()->route('admin.products.edit', $product)->with('success', "Product “{$product->name}” created.");
     }
 
     public function edit(Product $product): View
     {
-        return view('admin.products.form', $this->formData($product));
+        return view('admin.products.form', $this->formData($product->load(['images', 'variants'])));
     }
 
     public function update(Request $request, Product $product): RedirectResponse
     {
-        $product->update($this->validated($request, $product));
+        DB::transaction(function () use ($request, $product) {
+            [$data, $variants] = $this->validated($request, $product);
+            $product->update($data);
+            $this->saveVariants($product, $variants);
+            $this->saveImages($request, $product);
+        });
 
-        return redirect()->route('admin.products.index')->with('success', "Product “{$product->name}” updated.");
+        return redirect()->route('admin.products.edit', $product)->with('success', "Product “{$product->name}” saved.");
     }
 
     public function destroy(Product $product): RedirectResponse
     {
-        $this->deleteUpload($product->image);
+        foreach ($product->images as $image) {
+            $this->deleteUpload($image->path);
+        }
         $product->delete();
 
-        return back()->with('success', 'Product deleted.');
+        return redirect()->route('admin.products.index')->with('success', 'Product deleted.');
     }
 
     private function formData(Product $product): array
@@ -73,6 +88,7 @@ class ProductController extends Controller
         ];
     }
 
+    /** @return array{0: array, 1: array<int, array{size:string, stock:int}>} */
     private function validated(Request $request, ?Product $product = null): array
     {
         $data = $request->validate([
@@ -86,27 +102,61 @@ class ProductController extends Controller
             'description' => ['nullable', 'string', 'max:5000'],
             'price' => ['required', 'numeric', 'min:0', 'max:99999'],
             'compare_at_price' => ['nullable', 'numeric', 'gt:price', 'max:99999'],
-            'stock' => ['required', 'integer', 'min:0', 'max:100000'],
-            'sizes' => ['nullable', 'string', 'max:200'],
-            'image_upload' => ['nullable', 'image', 'max:4096'],
+            'stock' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'variants' => ['nullable', 'array', 'max:40'],
+            'variants.*.size' => ['nullable', 'string', 'max:20'],
+            'variants.*.stock' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'images' => ['nullable', 'array', 'max:10'],
+            'images.*' => ['image', 'max:4096'],
+            'remove_images' => ['nullable', 'array'],
+            'image_order' => ['nullable', 'array'],
             'is_active' => ['boolean'],
             'is_featured' => ['boolean'],
             'is_new' => ['boolean'],
+        ], [
+            'images.*.image' => 'Each photo must be an image file.',
+            'images.*.max' => 'Each photo must be 4 MB or smaller.',
         ]);
 
+        $variants = collect($data['variants'] ?? [])
+            ->filter(fn ($v) => trim((string) ($v['size'] ?? '')) !== '')
+            ->map(fn ($v) => ['size' => trim($v['size']), 'stock' => (int) ($v['stock'] ?? 0)])
+            ->unique('size')->values()->all();
+
         $data['slug'] = ($data['slug'] ?? null) ?: $this->uniqueSlug($data['name'], $product?->id);
-        $data['sizes'] = collect(explode(',', $data['sizes'] ?? ''))->map(fn ($s) => trim($s))->filter()->unique()->values()->all() ?: null;
+        $data['stock'] = $variants ? array_sum(array_column($variants, 'stock')) : (int) ($data['stock'] ?? 0);
         foreach (['is_active', 'is_featured', 'is_new'] as $flag) {
             $data[$flag] = $request->boolean($flag);
         }
+        unset($data['variants'], $data['images'], $data['remove_images'], $data['image_order']);
 
-        if ($request->hasFile('image_upload')) {
-            $this->deleteUpload($product?->image);
-            $data['image'] = 'storage/'.$request->file('image_upload')->store('products', 'public');
+        return [$data, $variants];
+    }
+
+    private function saveVariants(Product $product, array $variants): void
+    {
+        $keep = [];
+        foreach ($variants as $i => $v) {
+            $keep[] = $product->variants()->updateOrCreate(['size' => $v['size']], ['stock' => $v['stock'], 'sort_order' => $i])->id;
         }
-        unset($data['image_upload']);
+        // Sizes removed from the form are deleted; past orders keep their size text.
+        $product->variants()->whereNotIn('id', $keep)->delete();
+    }
 
-        return $data;
+    private function saveImages(Request $request, Product $product): void
+    {
+        foreach ($product->images()->whereIn('id', $request->input('remove_images', []))->get() as $image) {
+            $this->deleteUpload($image->path);
+            $image->delete();
+        }
+        foreach ((array) $request->input('image_order', []) as $id => $order) {
+            $product->images()->whereKey($id)->update(['sort_order' => (int) $order]);
+        }
+        $next = (int) $product->images()->max('sort_order') + 1;
+        foreach ($request->file('images', []) as $file) {
+            $product->images()->create(['path' => 'storage/'.$file->store('products', 'public'), 'sort_order' => $next++]);
+        }
+        $product->syncCoverImage();
     }
 
     private function uniqueSlug(string $name, ?int $ignoreId): string

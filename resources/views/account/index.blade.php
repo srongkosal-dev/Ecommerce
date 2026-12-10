@@ -1,44 +1,57 @@
-@extends('layouts.app')
+@extends('layouts.store')
 
-@section('title', 'My account')
-@section('main_class', 'cart-page page-width account-page')
+@section('title', 'My orders')
 
 @section('content')
-    <header class="cart-page-heading">
-        <p class="eyebrow">GOAL CLUB MEMBER</p>
-        <h1>HI, {{ Str::upper(Str::before(auth()->user()->name.' ', ' ')) }}</h1>
-    </header>
-    @include('account._nav')
+    <div class="container">
+        @include('store.partials.breadcrumb', ['items' => ['My account' => null]])
+        <div class="account-layout">
+            @include('account._nav')
+            <div>
+                <header class="account-hello">
+                    <h1>Hi, {{ Str::before(auth()->user()->name.' ', ' ') }}</h1>
+                    <p>Track your orders, manage your details and see what you've saved.</p>
+                </header>
+                <div class="stat-row">
+                    <div class="stat"><span>Orders</span><strong>{{ $stats['orders'] }}</strong></div>
+                    <div class="stat"><span>Total spent</span><strong>{{ money($stats['spent']) }}</strong></div>
+                    <div class="stat"><span>Saved items</span><strong>{{ $stats['wishlist'] }}</strong></div>
+                </div>
 
-    <div class="stat-row">
-        <div><strong>{{ $stats['orders'] }}</strong><span>Orders</span></div>
-        <div><strong>${{ number_format($stats['spent'], 2) }}</strong><span>Total spent</span></div>
-        <div><strong>{{ $stats['wishlist'] }}</strong><span>Saved items</span></div>
-    </div>
-
-    <section class="panel">
-        <h2>Order history</h2>
-        @if ($orders->isEmpty())
-            <p class="muted">You haven't placed any orders yet. <a href="{{ route('shop') }}">Start shopping</a>.</p>
-        @else
-            <div class="table-wrap">
-                <table class="data-table">
-                    <thead><tr><th>Order</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th><th></th></tr></thead>
-                    <tbody>
+                <h2 style="font-size: 20px; margin-bottom: 14px">Order history</h2>
+                @if ($orders->isEmpty())
+                    <div class="empty-state">
+                        <x-icon name="package" :size="48" :stroke="1.2" />
+                        <h2>No orders yet</h2>
+                        <p>When you place an order it will show up here so you can track it.</p>
+                        <a class="btn btn-primary" href="{{ route('shop') }}">Start shopping</a>
+                    </div>
+                @else
+                    <div class="order-list">
                         @foreach ($orders as $order)
-                            <tr>
-                                <td><strong>{{ $order->number }}</strong></td>
-                                <td>{{ $order->created_at->format('M j, Y') }}</td>
-                                <td>{{ $order->items_count }}</td>
-                                <td>${{ number_format((float) $order->total, 2) }}</td>
-                                <td>@include('account._status', ['status' => $order->status])</td>
-                                <td><a href="{{ route('account.order', $order) }}">View</a></td>
-                            </tr>
+                            <a class="order-row" href="{{ route('account.order', $order) }}">
+                                <div>
+                                    <div class="order-row-head">
+                                        <strong>{{ $order->number }}</strong>
+                                        @include('account._status', ['status' => $order->status])
+                                        <span class="muted">{{ $order->created_at->format('M j, Y') }} · {{ $order->items_count }} {{ Str::plural('item', $order->items_count) }}</span>
+                                    </div>
+                                    <div class="order-thumbs">
+                                        @foreach ($order->items->take(4) as $item)
+                                            <img src="{{ asset($item->product_image ?: 'images/categories/football-boots.png') }}" alt="" loading="lazy">
+                                        @endforeach
+                                    </div>
+                                </div>
+                                <div style="display: flex; align-items: center; gap: 12px">
+                                    <strong style="font-size: 17px">{{ money($order->total) }}</strong>
+                                    <x-icon name="chevron-right" :size="18" />
+                                </div>
+                            </a>
                         @endforeach
-                    </tbody>
-                </table>
+                    </div>
+                    {{ $orders->links('store.partials.pagination') }}
+                @endif
             </div>
-            {{ $orders->links() }}
-        @endif
-    </section>
+        </div>
+    </div>
 @endsection

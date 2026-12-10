@@ -5,8 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\Team;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\View\View;
 
 class ShopController extends Controller
@@ -18,15 +22,25 @@ class ShopController extends Controller
         'price-asc' => 'Price: low to high',
         'price-desc' => 'Price: high to low',
         'rating' => 'Top rated',
-        'name' => 'Name A–Z',
     ];
+
+    public const PRICE_RANGES = [
+        'under-25' => ['Under $25', 0, 25],
+        '25-50' => ['$25 – $50', 25, 50],
+        '50-100' => ['$50 – $100', 50, 100],
+        'over-100' => ['Over $100', 100, null],
+    ];
+
+    private const SIZE_ORDER = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 
     public function index(Request $request): View
     {
+        $q = trim((string) $request->query('q', ''));
+
         return $this->listing($request, [
-            'title' => $request->filled('q') ? 'Search: “'.$request->string('q')->limit(40).'”' : 'Shop all gear',
-            'eyebrow' => 'KHMER SPOT SHOP / ALL PRODUCTS',
-            'intro' => 'Boots, kits, balls and training gear for every player and every fan.',
+            'title' => $q !== '' ? 'Results for “'.mb_strimwidth($q, 0, 40, '…').'”' : 'All products',
+            'intro' => $q !== '' ? null : 'Boots, kits, balls and training gear for every player and every fan.',
+            'searchTerm' => $q,
         ]);
     }
 
@@ -34,10 +48,8 @@ class ShopController extends Controller
     {
         return $this->listing($request, [
             'title' => $category->name,
-            'eyebrow' => 'KHMER SPOT SHOP / SHOP BY CATEGORY',
             'intro' => $category->description,
             'image' => $category->imageUrl(),
-            'caption' => $category->tagline,
             'category' => $category,
         ], fn ($q) => $q->where('category_id', $category->id));
     }
@@ -46,8 +58,7 @@ class ShopController extends Controller
     {
         return $this->listing($request, [
             'title' => $team->name,
-            'eyebrow' => 'KHMER SPOT SHOP / '.($team->type === 'national' ? 'NATIONAL TEAMS' : 'CLUB TEAMS'),
-            'intro' => 'Official-style jerseys and supporter gear for '.$team->name.' fans.',
+            'intro' => 'Jerseys and supporter gear for '.$team->name.' fans.',
             'logo' => $team->logoUrl(),
             'team' => $team,
         ], fn ($q) => $q->where('team_id', $team->id));
@@ -57,7 +68,6 @@ class ShopController extends Controller
     {
         return $this->listing($request, [
             'title' => $brand->name,
-            'eyebrow' => 'KHMER SPOT SHOP / BRANDS',
             'intro' => 'Shop the full '.$brand->name.' range: boots, balls, kits and more.',
             'brand' => $brand,
         ], fn ($q) => $q->where('brand_id', $brand->id));
@@ -66,74 +76,95 @@ class ShopController extends Controller
     public function sale(Request $request): View
     {
         return $this->listing($request, [
-            'title' => 'Warehouse Sale',
-            'eyebrow' => 'CLEAR THE RACKS. CLAIM YOUR KIT.',
+            'title' => 'Sale',
             'intro' => 'Big match energy, smaller price tags. Limited stock at these prices.',
-            'image' => asset('images/categories/training-gear.png'),
-            'caption' => 'UP TO 50% OFF SELECT GEAR',
             'isSale' => true,
         ], fn ($q) => $q->whereNotNull('compare_at_price')->whereColumn('compare_at_price', '>', 'price'));
     }
 
+    /** Live search suggestions for the header search box. */
+    public function suggest(Request $request): JsonResponse
+    {
+        $term = trim((string) $request->query('q', ''));
+        if (mb_strlen($term) < 2) {
+            return response()->json(['products' => [], 'categories' => []]);
+        }
+
+        $products = Product::forCards()->where(fn ($q) => $this->search($q, $term))
+            ->orderByDesc('sold_count')->take(6)->get()
+            ->map(fn (Product $p) => [
+                'name' => $p->name,
+                'url' => route('product.show', $p),
+                'image' => $p->imageUrl(),
+                'price' => money($p->price),
+                'meta' => trim(($p->brand?->name ?? '').' · '.$p->category->name, ' ·'),
+            ]);
+
+        $categories = Category::where('name', 'like', '%'.$this->escapeLike($term).'%')->take(3)->get()
+            ->map(fn ($c) => ['name' => $c->name, 'url' => route('shop.category', $c)])->toBase()
+            ->merge(Team::where('name', 'like', '%'.$this->escapeLike($term).'%')->take(3)->get()
+                ->map(fn ($t) => ['name' => $t->name, 'url' => route('shop.team', $t)]));
+
+        return response()->json([
+            'products' => $products,
+            'categories' => $categories->values(),
+            'all' => route('shop', ['q' => $term]),
+        ]);
+    }
+
     private function listing(Request $request, array $context, ?callable $scope = null): View
     {
+        // Accept both ?brand=nike and ?brand[]=nike&brand[]=adidas.
+        foreach (['category', 'brand', 'size', 'price'] as $key) {
+            if (is_string($request->query($key)) && $request->query($key) !== '') {
+                $request->merge([$key => [$request->query($key)]]);
+            }
+        }
+
         $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:80'],
-            'category' => ['nullable', 'string', 'max:80'],
-            'brand' => ['nullable', 'string', 'max:80'],
-            'size' => ['nullable', 'string', 'max:10'],
-            'min_price' => ['nullable', 'numeric', 'min:0'],
-            'max_price' => ['nullable', 'numeric', 'min:0'],
+            'category' => ['nullable', 'array'], 'category.*' => ['string', 'max:80'],
+            'brand' => ['nullable', 'array'], 'brand.*' => ['string', 'max:80'],
+            'size' => ['nullable', 'array'], 'size.*' => ['string', 'max:20'],
+            'price' => ['nullable', 'array'], 'price.*' => ['string', 'in:'.implode(',', array_keys(self::PRICE_RANGES))],
             'in_stock' => ['nullable', 'boolean'],
+            'on_sale' => ['nullable', 'boolean'],
             'sort' => ['nullable', 'in:'.implode(',', array_keys(self::SORTS))],
         ]);
 
-        $query = Product::active()->withRating()->with(['category', 'brand']);
+        $base = Product::active();
         if ($scope) {
-            $scope($query);
+            $scope($base);
         }
+        $scopedIds = (clone $base)->pluck('id');
 
-        // Facets are computed from the scoped set before user filters apply.
-        $scoped = Product::active();
-        if ($scope) {
-            $scope($scoped);
+        $query = Product::forCards()->whereIn('products.id', $scopedIds);
+
+        if (($term = trim($filters['q'] ?? '')) !== '') {
+            $query->where(fn ($q) => $this->search($q, $term));
         }
-        $scopedIds = $scoped->pluck('id');
-        $facetSizes = Product::whereIn('id', $scopedIds)->whereNotNull('sizes')->pluck('sizes')
-            ->flatten()->unique()->values()
-            ->sortBy(fn ($s) => [is_numeric($s) ? 0 : 1, is_numeric($s) ? (float) $s : array_search($s, ['XS', 'S', 'M', 'L', 'XL', 'XXL'])])
-            ->values();
-        $facetBrands = Brand::whereHas('products', fn ($q) => $q->whereIn('id', $scopedIds))->orderBy('name')->get();
-        $facetCategories = Category::whereHas('products', fn ($q) => $q->whereIn('id', $scopedIds))->orderBy('sort_order')->get();
-
-        if ($term = $filters['q'] ?? null) {
-            $query->where(function ($q) use ($term) {
-                $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $term).'%';
-                $q->where('name', 'like', $like)
-                    ->orWhere('kicker', 'like', $like)
-                    ->orWhere('description', 'like', $like)
-                    ->orWhereHas('brand', fn ($b) => $b->where('name', 'like', $like))
-                    ->orWhereHas('team', fn ($t) => $t->where('name', 'like', $like))
-                    ->orWhereHas('category', fn ($c) => $c->where('name', 'like', $like));
+        if (! empty($filters['category'])) {
+            $query->whereHas('category', fn ($q) => $q->whereIn('slug', $filters['category']));
+        }
+        if (! empty($filters['brand'])) {
+            $query->whereHas('brand', fn ($q) => $q->whereIn('slug', $filters['brand']));
+        }
+        if (! empty($filters['size'])) {
+            $query->whereHas('variants', fn ($q) => $q->whereIn('size', $filters['size'])->where('stock', '>', 0));
+        }
+        if (! empty($filters['price'])) {
+            $query->where(function ($q) use ($filters) {
+                foreach ($filters['price'] as $key) {
+                    [, $min, $max] = self::PRICE_RANGES[$key];
+                    $q->orWhere(fn ($r) => $r->where('price', '>=', $min)->when($max, fn ($r) => $r->where('price', '<', $max)));
+                }
             });
-        }
-        if ($slug = $filters['category'] ?? null) {
-            $query->whereHas('category', fn ($q) => $q->where('slug', $slug));
-        }
-        if ($slug = $filters['brand'] ?? null) {
-            $query->whereHas('brand', fn ($q) => $q->where('slug', $slug));
-        }
-        if ($size = $filters['size'] ?? null) {
-            $query->whereJsonContains('sizes', $size);
-        }
-        if (isset($filters['min_price'])) {
-            $query->where('price', '>=', $filters['min_price']);
-        }
-        if (isset($filters['max_price'])) {
-            $query->where('price', '<=', $filters['max_price']);
         }
         if (! empty($filters['in_stock'])) {
             $query->where('stock', '>', 0);
+        }
+        if (! empty($filters['on_sale'])) {
+            $query->whereNotNull('compare_at_price')->whereColumn('compare_at_price', '>', 'price');
         }
 
         match ($filters['sort'] ?? 'featured') {
@@ -142,18 +173,49 @@ class ShopController extends Controller
             'price-asc' => $query->orderBy('price'),
             'price-desc' => $query->orderByDesc('price'),
             'rating' => $query->orderByDesc('rating_avg')->orderByDesc('rating_count'),
-            'name' => $query->orderBy('name'),
             default => $query->orderByDesc('is_featured')->orderByDesc('sold_count'),
         };
 
         return view('shop.index', $context + [
-            'products' => $query->paginate(12)->withQueryString(),
+            'products' => $query->paginate((int) setting('products_per_page'))->withQueryString(),
             'filters' => $filters,
             'sorts' => self::SORTS,
-            'facetSizes' => $facetSizes,
-            'facetBrands' => $facetBrands,
-            'facetCategories' => $facetCategories,
+            'priceRanges' => self::PRICE_RANGES,
+            'facets' => $this->facets($scopedIds, $context),
             'wishlistIds' => $request->user()?->wishlist()->pluck('products.id')->all() ?? [],
         ]);
+    }
+
+    /** Filter options with product counts, limited to what this page can show. */
+    private function facets(Collection $ids, array $context): array
+    {
+        $count = fn (string $relation) => fn ($q) => $q->whereIn('products.id', $ids);
+
+        return [
+            'categories' => isset($context['category']) ? collect() : Category::withCount(['products' => $count('category')])
+                ->orderBy('sort_order')->get()->where('products_count', '>', 0),
+            'brands' => isset($context['brand']) ? collect() : Brand::withCount(['products' => $count('brand')])
+                ->orderBy('name')->get()->where('products_count', '>', 0),
+            'sizes' => ProductVariant::whereIn('product_id', $ids)->where('stock', '>', 0)
+                ->distinct()->pluck('size')
+                ->sortBy(fn ($s) => is_numeric($s) ? [0, (float) $s] : [1, array_search($s, self::SIZE_ORDER, true)])
+                ->values(),
+        ];
+    }
+
+    private function search(Builder $q, string $term): void
+    {
+        $like = '%'.$this->escapeLike($term).'%';
+        $q->where('name', 'like', $like)
+            ->orWhere('kicker', 'like', $like)
+            ->orWhere('sku', 'like', $like)
+            ->orWhereHas('brand', fn ($b) => $b->where('name', 'like', $like))
+            ->orWhereHas('team', fn ($t) => $t->where('name', 'like', $like))
+            ->orWhereHas('category', fn ($c) => $c->where('name', 'like', $like));
+    }
+
+    private function escapeLike(string $value): string
+    {
+        return str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $value);
     }
 }

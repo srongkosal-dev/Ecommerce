@@ -39,7 +39,7 @@ class ShopTest extends TestCase
             $this->get($url)->assertOk();
         }
 
-        $this->get('/')->assertSee('BEST SELLERS')->assertSee('Cambodia Home Jersey');
+        $this->get('/')->assertSee('Best sellers')->assertSee('Cambodia Home Jersey')->assertSee('Wear the Kouprey with pride');
         $this->get('/shop?q=madrid')->assertSee('Madrid White Home Shirt')->assertDontSee('Pro Match Football');
         $this->get('/sale')->assertSee('Velocity FG Boots')->assertDontSee('Pro Match Football');
     }
@@ -48,9 +48,75 @@ class ShopTest extends TestCase
     {
         $jersey = Product::where('slug', 'cambodia-home-jersey')->first();
 
-        $this->post('/cart', ['product_id' => $jersey->id])->assertSessionHasErrors('size');
-        $this->post('/cart', ['product_id' => $jersey->id, 'size' => 'M', 'quantity' => 2])->assertSessionHas('success');
+        $medium = $jersey->variants()->where('size', 'M')->first();
+
+        $this->post('/cart', ['product_id' => $jersey->id])->assertSessionHasErrors('variant_id');
+        $this->post('/cart', ['product_id' => $jersey->id, 'variant_id' => $medium->id, 'quantity' => 2])->assertSessionHas('success');
         $this->get('/cart')->assertSee('Size M')->assertSee('$59.98');
+    }
+
+    public function test_stock_is_tracked_per_size(): void
+    {
+        $jersey = Product::where('slug', 'cambodia-home-jersey')->first();
+        $small = $jersey->variants()->where('size', 'S')->first();
+        $small->update(['stock' => 1]);
+        $jersey->syncStockFromVariants();
+        $totalBefore = $jersey->fresh()->stock;
+
+        // A sold-out size cannot be added, other sizes still can.
+        $xl = $jersey->variants()->where('size', 'XL')->first();
+        $xl->update(['stock' => 0]);
+        $this->postJson('/cart', ['product_id' => $jersey->id, 'variant_id' => $xl->id])->assertStatus(422);
+
+        // Asking for 3 of a size with 1 left puts only 1 in the bag.
+        $this->postJson('/cart', ['product_id' => $jersey->id, 'variant_id' => $small->id, 'quantity' => 3])->assertOk()->assertJson(['count' => 1]);
+        $this->post('/checkout', $this->checkoutData())->assertRedirect();
+
+        $this->assertSame(0, $small->fresh()->stock);
+        $this->assertSame($totalBefore - 1, $jersey->fresh()->stock);
+        $order = Order::latest('id')->first();
+        $this->assertSame('S', $order->items->first()->size);
+
+        // Cancelling puts the size back in stock.
+        $this->actingAs(User::where('is_admin', true)->first())
+            ->put("/admin/orders/{$order->number}", ['status' => 'cancelled', 'payment_status' => 'unpaid']);
+        $this->assertSame(1, $small->fresh()->stock);
+    }
+
+    public function test_filters_search_and_bag_drawer(): void
+    {
+        $this->get('/shop?brand[]=nike&brand[]=puma')->assertOk()->assertSee('Velocity FG Boots');
+        $this->get('/category/jerseys?size[]=XXL&sort=price-asc')->assertOk()->assertSee('Size XXL');
+        $this->get('/shop?price[]=under-25')->assertOk()->assertDontSee('Velocity FG Boots');
+
+        $this->getJson('/search/suggest?q=cambodia')->assertOk()
+            ->assertJsonPath('products.0.name', fn ($name) => str_contains($name, 'Cambodia'))
+            ->assertJsonFragment(['name' => 'Cambodia']);
+
+        $ball = Product::where('slug', 'pro-match-football')->first();
+        $this->postJson('/cart', ['product_id' => $ball->id])->assertOk()
+            ->assertJsonPath('count', 1)
+            ->assertJsonPath('drawer', fn ($html) => str_contains($html, 'Pro Match Football'));
+        $this->getJson('/cart/drawer')->assertOk()->assertJsonPath('count', 1);
+    }
+
+    public function test_store_settings_change_delivery_and_payments(): void
+    {
+        $admin = User::where('is_admin', true)->first();
+        $settings = array_merge(
+            collect(config('shop.defaults'))->map(fn ($v) => is_bool($v) ? (int) $v : $v)->all(),
+            ['shipping_fee_phnom_penh' => 3.5, 'free_shipping_over' => 0, 'payment_aba' => 0, 'store_name' => 'Spot Shop KH'],
+        );
+        $this->actingAs($admin)->put('/admin/settings', $settings)->assertSessionHas('success');
+        auth()->logout();
+
+        $this->get('/')->assertSee('Spot Shop KH');
+        $ball = Product::where('slug', 'pro-match-football')->first();
+        $this->post('/cart', ['product_id' => $ball->id, 'quantity' => 3]);
+        $this->get('/checkout')->assertOk()->assertSee('$3.50')->assertDontSee('ABA Pay / KHQR transfer');
+        $this->post('/checkout', $this->checkoutData(['payment_method' => 'aba']))->assertSessionHasErrors('payment_method');
+        $this->post('/checkout', $this->checkoutData())->assertRedirect();
+        $this->assertSame('3.50', Order::latest('id')->first()->shipping);
     }
 
     public function test_guest_can_checkout_with_coupon_and_stock_is_reserved(): void
@@ -80,9 +146,12 @@ class ShopTest extends TestCase
     public function test_free_shipping_over_threshold(): void
     {
         $boots = Product::where('slug', 'speed-pro-fg-boot')->first(); // $99
-        $this->post('/cart', ['product_id' => $boots->id, 'size' => '42']);
-        $this->post('/checkout', $this->checkoutData(['shipping_zone' => 'province']));
+        $size = $boots->variants()->where('stock', '>', 0)->first();
+        $this->post('/cart', ['product_id' => $boots->id, 'variant_id' => $size->id])->assertSessionHas('success');
+        $ordersBefore = Order::count();
+        $this->post('/checkout', $this->checkoutData(['shipping_zone' => 'province']))->assertRedirect();
 
+        $this->assertSame($ordersBefore + 1, Order::count());
         $this->assertSame('0.00', Order::latest('id')->first()->shipping);
     }
 
@@ -136,15 +205,29 @@ class ShopTest extends TestCase
         $admin = User::where('is_admin', true)->first();
         $this->actingAs($admin);
         foreach (['/admin', '/admin/products', '/admin/products/create', '/admin/categories', '/admin/coupons',
-            '/admin/orders', '/admin/customers', '/admin/reviews', '/admin/messages', '/admin/subscribers'] as $url) {
+            '/admin/orders', '/admin/customers', '/admin/reviews', '/admin/messages', '/admin/subscribers',
+            '/admin/brands', '/admin/teams', '/admin/banners', '/admin/banners/create', '/admin/settings',
+            '/admin/products/cambodia-home-jersey/edit'] as $url) {
             $this->get($url)->assertOk();
         }
 
         $this->post('/admin/products', [
             'name' => 'Khmer Spot Captain Armband', 'sku' => 'KS-ACC-9001', 'category_id' => 6,
-            'price' => 6.5, 'stock' => 40, 'sizes' => '', 'is_active' => 1,
-        ])->assertRedirect('/admin/products');
+            'price' => 6.5, 'stock' => 40, 'is_active' => 1,
+        ])->assertRedirect('/admin/products/khmer-spot-captain-armband/edit');
         $this->get('/product/khmer-spot-captain-armband')->assertOk();
+
+        // Sizes with their own stock; the total is the sum.
+        $this->post('/admin/products', [
+            'name' => 'Training Bib', 'sku' => 'KS-TRN-9002', 'category_id' => 5, 'price' => 4, 'is_active' => 1,
+            'variants' => [['size' => 'M', 'stock' => 5], ['size' => 'L', 'stock' => 7], ['size' => '', 'stock' => 9]],
+        ])->assertRedirect();
+        $bib = Product::where('slug', 'training-bib')->first();
+        $this->assertSame(12, $bib->stock);
+        $this->assertSame(['M', 'L'], $bib->variants->pluck('size')->all());
+
+        $this->post('/admin/brands', ['name' => 'Joma'])->assertRedirect('/admin/brands');
+        $this->get('/brand/joma')->assertOk();
 
         $order = Order::where('status', 'pending')->with('items')->first();
         $item = $order->items->first();

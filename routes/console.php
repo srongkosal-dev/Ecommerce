@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Banner;
 use App\Models\Product;
+use Database\Seeders\ShopSeeder;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 
@@ -24,6 +26,9 @@ Artisan::command('shop:setup', function () {
     if (Product::count() === 0) {
         $this->info('Adding the demo catalogue...');
         $this->call('db:seed', ['--force' => true]);
+    } elseif (Banner::count() === 0) {
+        ShopSeeder::seedBanners(); // stores created before banners existed
+        $this->info('Added the homepage banners.');
     }
 
     if (! file_exists(public_path('storage'))) {

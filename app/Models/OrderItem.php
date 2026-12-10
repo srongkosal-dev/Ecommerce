@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class OrderItem extends Model
 {
-    protected $fillable = ['order_id', 'product_id', 'product_name', 'product_image', 'size', 'price', 'quantity', 'line_total'];
+    protected $fillable = ['order_id', 'product_id', 'variant_id', 'product_name', 'product_image', 'size', 'price', 'quantity', 'line_total'];
 
     protected function casts(): array
     {

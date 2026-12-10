@@ -325,3 +325,30 @@
         overflow-x: auto;
     }
 }
+
+/* ---- v2: sizes table, gallery, settings ---- */
+.admin-hint { color: #6b6b6b; font-size: 13px; margin: 0 0 12px; }
+.admin-thumb-contain { object-fit: contain; background: #f4f4f4; }
+.admin-thumb-wide { width: 96px; }
+.admin-preview-logo { max-width: 120px; object-fit: contain; }
+.variant-presets { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; font-size: 13px; color: #6b6b6b; }
+.variant-presets .chip { border: 1px solid #d6d6d6; background: #fff; border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+.variant-presets .chip:hover { border-color: #111; }
+.variant-table { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+.variant-table th { text-align: left; font-size: 12px; color: #6b6b6b; font-weight: 600; padding: 4px 6px; }
+.variant-table td { padding: 4px 6px; }
+.variant-table input { width: 100%; padding: 8px 10px; border: 1px solid #d6d6d6; border-radius: 6px; font: inherit; }
+.variant-table td:last-child { width: 36px; }
+.icon-btn { width: 32px; height: 32px; border: 1px solid #e3e3e3; background: #fff; border-radius: 6px; cursor: pointer; font-size: 18px; line-height: 1; }
+.icon-btn:hover { border-color: #c8102e; color: #c8102e; }
+.button-ghost { background: #fff; color: #111; border: 1px solid #d6d6d6; }
+.button-sm { padding: 8px 14px; font-size: 13px; margin-bottom: 12px; }
+.gallery-admin { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.gallery-admin figure { margin: 0; border: 1px solid #e6e6e6; border-radius: 8px; overflow: hidden; background: #fafafa; }
+.gallery-admin img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
+.gallery-admin figcaption { display: flex; gap: 6px; align-items: center; justify-content: space-between; padding: 6px; font-size: 12px; }
+.gallery-admin figcaption input[type=number] { width: 48px; padding: 4px; border: 1px solid #d6d6d6; border-radius: 4px; }
+.settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; align-items: start; }
+.settings-grid .filter-check { display: flex; gap: 8px; align-items: center; margin: 6px 0 12px; }
+
+[hidden] { display: none !important; }

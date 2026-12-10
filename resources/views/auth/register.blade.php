@@ -1,36 +1,41 @@
-@extends('layouts.app')
+@extends('layouts.store')
 
 @section('title', 'Create account')
-@section('main_class', 'auth-page page-width')
 
 @section('content')
-    <div class="auth-card">
-        <p class="eyebrow">JOIN THE GOAL CLUB</p>
-        <h1>CREATE ACCOUNT</h1>
-        <p class="muted">Track orders, save your wishlist and check out faster.</p>
-        <form method="post" action="{{ route('register') }}" class="stack-form">
-            @csrf
-            <label class="form-field"><span>Full name</span>
-                <input name="name" value="{{ old('name') }}" required maxlength="120" autocomplete="name">
-                @error('name')<em class="field-error">{{ $message }}</em>@enderror
-            </label>
-            <label class="form-field"><span>Email</span>
-                <input type="email" name="email" value="{{ old('email') }}" required autocomplete="email">
-                @error('email')<em class="field-error">{{ $message }}</em>@enderror
-            </label>
-            <label class="form-field"><span>Phone (optional)</span>
-                <input type="tel" name="phone" value="{{ old('phone') }}" maxlength="30" autocomplete="tel">
-            </label>
-            <label class="form-field"><span>Password</span>
-                <input type="password" name="password" required minlength="8" autocomplete="new-password">
-                <small>At least 8 characters, with letters and numbers.</small>
-                @error('password')<em class="field-error">{{ $message }}</em>@enderror
-            </label>
-            <label class="form-field"><span>Confirm password</span>
-                <input type="password" name="password_confirmation" required autocomplete="new-password">
-            </label>
-            <button class="button button-red" type="submit">CREATE ACCOUNT</button>
-        </form>
-        <p class="auth-switch">Already a member? <a href="{{ route('login') }}">Sign in</a></p>
+    <div class="auth-wrap">
+        @include('store.partials.auth-art')
+        <div class="auth-form">
+            <div class="auth-card">
+                <h1>Create your account</h1>
+                <p>It takes less than a minute.</p>
+                <form method="post" action="{{ route('register') }}">
+                    @csrf
+                    <label @class(['field', 'has-error' => $errors->has('name')])><span>Full name</span>
+                        <input name="name" value="{{ old('name') }}" required maxlength="120" autocomplete="name" autofocus>
+                        @error('name')<em class="field-error">{{ $message }}</em>@enderror
+                    </label>
+                    <label @class(['field', 'has-error' => $errors->has('email')])><span>Email</span>
+                        <input type="email" name="email" value="{{ old('email') }}" required autocomplete="email">
+                        @error('email')<em class="field-error">{{ $message }}</em>@enderror
+                    </label>
+                    <label @class(['field', 'has-error' => $errors->has('phone')])><span>Phone <small>(optional, for delivery)</small></span>
+                        <input type="tel" name="phone" value="{{ old('phone') }}" maxlength="30" autocomplete="tel">
+                        @error('phone')<em class="field-error">{{ $message }}</em>@enderror
+                    </label>
+                    <div class="form-grid">
+                        <label @class(['field', 'has-error' => $errors->has('password')])><span>Password</span>
+                            <input type="password" name="password" required minlength="8" autocomplete="new-password">
+                            @error('password')<em class="field-error">{{ $message }}</em>@enderror
+                        </label>
+                        <label class="field"><span>Confirm password</span>
+                            <input type="password" name="password_confirmation" required autocomplete="new-password">
+                        </label>
+                    </div>
+                    <button class="btn btn-primary btn-lg btn-block" type="submit">Create account</button>
+                </form>
+                <p class="auth-switch">Already a member? <a class="text-link" href="{{ route('login') }}">Sign in</a></p>
+            </div>
+        </div>
     </div>
 @endsection

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -33,12 +34,16 @@ class OrderPlacer
             foreach ($lines as $line) {
                 /** @var Product $product */
                 $product = Product::whereKey($line->product->id)->lockForUpdate()->first();
-                if (! $product || ! $product->is_active || $product->stock < $line->qty) {
+                $variant = $line->variant ? ProductVariant::whereKey($line->variant->id)->lockForUpdate()->first() : null;
+                $available = $variant ? $variant->stock : ($product?->stock ?? 0);
+                if (! $product || ! $product->is_active || ($line->variant && ! $variant) || $available < $line->qty) {
+                    $label = $line->product->name.($line->size ? " (size {$line->size})" : '');
                     throw ValidationException::withMessages([
-                        'cart' => "Sorry, only {$product?->stock} of “{$line->product->name}” left in stock. Please update your cart.",
+                        'cart' => "Sorry, only {$available} of “{$label}” left in stock. Please update your bag.",
                     ]);
                 }
 
+                $variant?->decrement('stock', $line->qty);
                 $product->decrement('stock', $line->qty);
                 $product->increment('sold_count', $line->qty);
 
@@ -46,6 +51,7 @@ class OrderPlacer
                 $subtotal += $lineTotal;
                 $items[] = [
                     'product_id' => $product->id,
+                    'variant_id' => $variant?->id,
                     'product_name' => $product->name,
                     'product_image' => $product->image ?: $product->category?->image,
                     'size' => $line->size,
@@ -102,6 +108,9 @@ class OrderPlacer
     {
         DB::transaction(function () use ($order) {
             foreach ($order->items as $item) {
+                if ($item->variant_id) {
+                    ProductVariant::whereKey($item->variant_id)->increment('stock', $item->quantity);
+                }
                 if ($item->product_id) {
                     Product::whereKey($item->product_id)->increment('stock', $item->quantity);
                     Product::whereKey($item->product_id)->where('sold_count', '>=', $item->quantity)

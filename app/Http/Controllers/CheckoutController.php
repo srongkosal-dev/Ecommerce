@@ -41,8 +41,8 @@ class CheckoutController extends Controller
             'phone' => ['required', 'string', 'max:30', 'regex:/^[0-9+\-\s()]{6,30}$/'],
             'address' => ['required', 'string', 'max:255'],
             'city' => ['required', 'string', 'max:100'],
-            'shipping_zone' => ['required', Rule::in(array_keys(Order::SHIPPING_ZONES))],
-            'payment_method' => ['required', Rule::in(array_keys(Order::PAYMENT_METHODS))],
+            'shipping_zone' => ['required', Rule::in(array_keys(Order::shippingZones()))],
+            'payment_method' => ['required', Rule::in(array_keys(Order::paymentMethods()))],
             'notes' => ['nullable', 'string', 'max:500'],
             'terms' => ['accepted'],
         ], [

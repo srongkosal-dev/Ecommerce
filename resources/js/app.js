@@ -253,3 +253,44 @@ document.addEventListener("submit", (event) => {
     const message = event.target.dataset?.confirm;
     if (message && !window.confirm(message)) event.preventDefault();
 });
+
+// Admin: product sizes table (add / remove rows, presets, total stock).
+document.querySelectorAll("[data-variants]").forEach((box) => {
+    const rows = box.querySelector("[data-variant-rows]");
+    const template = box.querySelector("[data-variant-template]");
+    const plainStock = box.querySelector("[data-plain-stock]");
+    const total = box.querySelector("[data-total-stock]");
+    let index = rows.children.length + 100;
+
+    const refresh = () => {
+        const inputs = rows.querySelectorAll("input[type=number]");
+        const has = rows.children.length > 0;
+        plainStock.hidden = has;
+        total.hidden = !has;
+        total.querySelector("b").textContent = [...inputs].reduce((sum, i) => sum + (parseInt(i.value, 10) || 0), 0);
+    };
+    const addRow = (size = "", stock = 10) => {
+        const html = template.innerHTML.replaceAll("__i__", index++);
+        rows.insertAdjacentHTML("beforeend", html);
+        const row = rows.lastElementChild;
+        row.querySelector("input:not([type=number])").value = size;
+        row.querySelector("input[type=number]").value = stock;
+        refresh();
+        return row;
+    };
+
+    box.querySelector("[data-variant-add]").addEventListener("click", () => addRow().querySelector("input").focus());
+    box.querySelectorAll("[data-variant-preset]").forEach((btn) =>
+        btn.addEventListener("click", () => {
+            const existing = [...rows.querySelectorAll("input:not([type=number])")].map((i) => i.value.trim());
+            btn.dataset.variantPreset.split(",").filter((s) => !existing.includes(s)).forEach((s) => addRow(s));
+        }),
+    );
+    rows.addEventListener("click", (e) => {
+        if (e.target.closest("[data-variant-remove]")) {
+            e.target.closest("tr").remove();
+            refresh();
+        }
+    });
+    rows.addEventListener("input", refresh);
+});

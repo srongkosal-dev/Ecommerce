@@ -20,11 +20,15 @@
                 <a href="{{ route('admin.orders.index') }}" @class(['is-active' => request()->routeIs('admin.orders.*')])>Orders @if ($pending)<b>{{ $pending }}</b>@endif</a>
                 <a href="{{ route('admin.products.index') }}" @class(['is-active' => request()->routeIs('admin.products.*')])>Products</a>
                 <a href="{{ route('admin.categories.index') }}" @class(['is-active' => request()->routeIs('admin.categories.*')])>Categories</a>
+                <a href="{{ route('admin.brands.index') }}" @class(['is-active' => request()->routeIs('admin.brands.*')])>Brands</a>
+                <a href="{{ route('admin.teams.index') }}" @class(['is-active' => request()->routeIs('admin.teams.*')])>Teams</a>
+                <a href="{{ route('admin.banners.index') }}" @class(['is-active' => request()->routeIs('admin.banners.*')])>Homepage banners</a>
                 <a href="{{ route('admin.coupons.index') }}" @class(['is-active' => request()->routeIs('admin.coupons.*')])>Coupons</a>
                 <a href="{{ route('admin.customers.index') }}" @class(['is-active' => request()->routeIs('admin.customers.*')])>Customers</a>
                 <a href="{{ route('admin.reviews.index') }}" @class(['is-active' => request()->routeIs('admin.reviews.*')])>Reviews</a>
                 <a href="{{ route('admin.messages.index') }}" @class(['is-active' => request()->routeIs('admin.messages.*')])>Messages @if ($unread)<b>{{ $unread }}</b>@endif</a>
                 <a href="{{ route('admin.subscribers.index') }}" @class(['is-active' => request()->routeIs('admin.subscribers.*')])>Subscribers</a>
+                <a href="{{ route('admin.settings.edit') }}" @class(['is-active' => request()->routeIs('admin.settings.*')])>Settings</a>
             </nav>
             <div class="admin-sidebar-foot">
                 <a href="{{ route('home') }}" target="_blank">View store ↗</a>

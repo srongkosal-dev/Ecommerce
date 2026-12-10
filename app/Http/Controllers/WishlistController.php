@@ -12,7 +12,7 @@ class WishlistController extends Controller
 {
     public function index(Request $request): View
     {
-        $products = $request->user()->wishlist()->active()->withRating()->with(['category', 'brand'])
+        $products = $request->user()->wishlist()->forCards()
             ->orderByPivot('created_at', 'desc')->get();
 
         return view('wishlist.index', [

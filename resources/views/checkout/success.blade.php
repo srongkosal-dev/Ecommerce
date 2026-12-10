@@ -1,58 +1,55 @@
-@extends('layouts.app')
+@extends('layouts.store')
 
 @section('title', 'Thank you for your order')
-@section('main_class', 'cart-page page-width')
+@section('body_class', 'page-success')
 
 @section('content')
-    <section class="order-success">
-        <div class="success-icon" aria-hidden="true">✓</div>
-        <p class="eyebrow">ORDER CONFIRMED</p>
-        <h1>THANK YOU, {{ Str::upper(Str::before($order->customer_name, ' ')) }}!</h1>
-        <p>Your order <strong>{{ $order->number }}</strong> has been placed. A confirmation has been sent to <strong>{{ $order->customer_email }}</strong>.</p>
-    </section>
-
-    @if ($order->payment_method === 'aba' && $order->payment_status === 'unpaid')
-        <section class="payment-box" aria-labelledby="pay-title">
-            <h2 id="pay-title">Complete your payment</h2>
-            <p>Send <strong>${{ number_format((float) $order->total, 2) }}</strong> by ABA Pay or any KHQR banking app:</p>
-            <dl class="spec-list">
-                <dt>Account name</dt><dd>{{ config('shop.aba.account_name') }}</dd>
-                <dt>Account number</dt><dd>{{ config('shop.aba.account_number') }}</dd>
-                <dt>Reference</dt><dd><strong>{{ $order->number }}</strong></dd>
-            </dl>
-            <p class="muted">Please include the order number as the payment reference. We'll confirm and ship within one business day of receiving payment.</p>
+    <div class="container" style="max-width: 980px">
+        <section class="success-hero">
+            <div class="success-icon"><x-icon name="check" :size="36" :stroke="2.5" /></div>
+            <h1>Thank you, {{ Str::before($order->customer_name, ' ') }}!</h1>
+            <p>Your order is confirmed. We've sent the details to <strong>{{ $order->customer_email }}</strong> and will call <strong>{{ $order->customer_phone }}</strong> before delivery.</p>
+            <span class="order-number">Order {{ $order->number }}</span>
         </section>
-    @endif
 
-    <div class="cart-layout">
-        <section class="cart-items-panel">
-            <div class="cart-items-heading"><h2>Items</h2></div>
-            <div class="cart-items">
+        <div class="panel" style="margin-bottom: 16px">
+            @include('store.partials.order-tracker', ['order' => $order])
+        </div>
+
+        @include('store.partials.aba-box', ['order' => $order])
+
+        <div class="panel" style="margin-top: 16px">
+            <table class="line-table">
                 @foreach ($order->items as $item)
-                    <article class="cart-item order-item">
-                        <div class="cart-item-image"><img src="{{ asset($item->product_image ?: 'images/categories/football-boots.png') }}" alt="" loading="lazy"></div>
-                        <div class="cart-item-details">
-                            <h2>{{ $item->product_name }}</h2>
-                            <p>@if ($item->size)Size {{ $item->size }} · @endif Qty {{ $item->quantity }} × ${{ number_format((float) $item->price, 2) }}</p>
-                        </div>
-                        <strong class="cart-item-total">${{ number_format((float) $item->line_total, 2) }}</strong>
-                    </article>
+                    <tr>
+                        <td><div class="item"><img src="{{ asset($item->product_image ?: 'images/categories/football-boots.png') }}" alt="" loading="lazy"><div><strong>{{ $item->product_name }}</strong><br><span class="muted">@if ($item->size)Size {{ $item->size }} · @endif Qty {{ $item->quantity }}</span></div></div></td>
+                        <td>{{ money($item->line_total) }}</td>
+                    </tr>
                 @endforeach
+            </table>
+            <div style="max-width: 360px; margin: 18px 0 0 auto">
+                @include('store.partials.order-totals', ['order' => $order])
             </div>
-        </section>
-        <aside class="cart-summary">
-            <h2>SUMMARY</h2>
-            @include('partials.order-totals', ['order' => $order])
-            <h3 class="summary-sub">Delivering to</h3>
-            <p class="address-block">{{ $order->customer_name }}<br>{{ $order->shipping_address }}<br>{{ $order->shipping_city }}<br>{{ $order->customer_phone }}</p>
-            <h3 class="summary-sub">Payment</h3>
-            <p class="address-block">{{ $order->paymentMethodLabel() }} · {{ $order->paymentStatusLabel() }}</p>
+        </div>
+
+        <div class="panel info-grid" style="margin-top: 16px">
+            <div>
+                <h3>Delivering to</h3>
+                <p>{{ $order->customer_name }}<br>{{ $order->shipping_address }}<br>{{ $order->shipping_city }}<br>{{ $order->zoneLabel() }}</p>
+            </div>
+            <div>
+                <h3>Payment</h3>
+                <p>{{ $order->paymentMethodLabel() }}<br><span class="muted">{{ $order->paymentStatusLabel() }}</span></p>
+            </div>
+        </div>
+
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 32px 0 72px">
             @auth
-                <a class="button button-red cart-checkout-button" href="{{ route('account.order', $order) }}">TRACK ORDER</a>
+                <a class="btn btn-primary" href="{{ route('account.order', $order) }}">Track this order</a>
             @else
-                <a class="button button-red cart-checkout-button" href="{{ route('register') }}">CREATE AN ACCOUNT</a>
+                <a class="btn btn-primary" href="{{ route('register') }}">Create an account to track orders</a>
             @endauth
-            <a class="cart-continue-link" href="{{ route('shop') }}">CONTINUE SHOPPING <span aria-hidden="true">&#8599;</span></a>
-        </aside>
+            <a class="btn btn-outline" href="{{ route('shop') }}">Continue shopping</a>
+        </div>
     </div>
 @endsection

@@ -12,14 +12,14 @@ class ProductController extends Controller
     {
         abort_unless($product->is_active, 404);
 
-        $product->load(['category', 'brand', 'team'])->loadAvg('reviews as rating_avg', 'rating')->loadCount('reviews as rating_count');
+        $product->load(['category', 'brand', 'team', 'images', 'variants'])->loadAvg('reviews as rating_avg', 'rating')->loadCount('reviews as rating_count');
         $user = $request->user();
 
-        $related = Product::active()->withRating()->with(['category', 'brand'])
+        $related = Product::forCards()
             ->whereKeyNot($product->id)
             ->where(fn ($q) => $q->where('category_id', $product->category_id)
                 ->when($product->team_id, fn ($q) => $q->orWhere('team_id', $product->team_id)))
-            ->orderByDesc('sold_count')->take(4)->get();
+            ->orderByDesc('sold_count')->take(8)->get();
 
         $distribution = $product->reviews()->reorder()->selectRaw('rating, count(*) as total')
             ->groupBy('rating')->pluck('total', 'rating');

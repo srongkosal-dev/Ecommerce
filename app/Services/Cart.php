@@ -5,12 +5,13 @@ namespace App\Services;
 use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\Product;
+use App\Models\ProductVariant;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Collection;
 
 /**
  * Session-backed shopping cart. Prices and stock are always re-read from the
- * database, so the session only ever stores product ids, sizes and quantities.
+ * database, so the session only stores product ids, size ids and quantities.
  */
 class Cart
 {
@@ -22,12 +23,12 @@ class Cart
 
     public function __construct(private Session $session) {}
 
-    public static function lineKey(int $productId, ?string $size): string
+    public static function lineKey(int $productId, ?int $variantId): string
     {
-        return $productId.'|'.($size ?? '');
+        return $productId.'-'.($variantId ?? 0);
     }
 
-    /** @return array<string, array{product_id:int, size:?string, qty:int}> */
+    /** @return array<string, array{product_id:int, variant_id:?int, qty:int}> */
     private function raw(): array
     {
         return $this->session->get(self::KEY.'.items', []);
@@ -40,7 +41,7 @@ class Cart
     }
 
     /**
-     * @return Collection<int, object{key:string, product:Product, size:?string, qty:int, price:float, total:float}>
+     * @return Collection<int, object{key:string, product:Product, variant:?ProductVariant, size:?string, qty:int, available:int, price:float, total:float}>
      */
     public function lines(): Collection
     {
@@ -49,24 +50,39 @@ class Cart
         }
 
         $raw = $this->raw();
-        $products = Product::query()->active()->with('category')
+        $products = Product::query()->active()->with(['category', 'images', 'variants'])
             ->whereIn('id', collect($raw)->pluck('product_id')->unique())
             ->get()->keyBy('id');
 
         $clean = [];
         $lines = collect();
         foreach ($raw as $key => $item) {
-            $product = $products->get($item['product_id']);
-            if (! $product || $product->stock < 1) {
-                continue; // silently drop removed or sold-out products
+            $product = $products->get($item['product_id'] ?? 0);
+            if (! $product) {
+                continue; // product removed or hidden
             }
-            $qty = max(1, min((int) $item['qty'], $product->stock, self::MAX_QTY));
-            $clean[$key] = ['product_id' => $product->id, 'size' => $item['size'], 'qty' => $qty];
+            $variant = null;
+            if (! empty($item['variant_id'])) {
+                $variant = $product->variants->firstWhere('id', $item['variant_id']);
+                if (! $variant) {
+                    continue; // size removed
+                }
+            } elseif ($product->hasSizes()) {
+                continue; // a size is required now
+            }
+            $available = $variant ? $variant->stock : $product->stock;
+            if ($available < 1) {
+                continue; // sold out since it was added
+            }
+            $qty = max(1, min((int) $item['qty'], $available, self::MAX_QTY));
+            $clean[$key] = ['product_id' => $product->id, 'variant_id' => $variant?->id, 'qty' => $qty];
             $lines->push((object) [
                 'key' => $key,
                 'product' => $product,
-                'size' => $item['size'],
+                'variant' => $variant,
+                'size' => $variant?->size,
                 'qty' => $qty,
+                'available' => min($available, self::MAX_QTY),
                 'price' => (float) $product->price,
                 'total' => round((float) $product->price * $qty, 2),
             ]);
@@ -79,14 +95,15 @@ class Cart
         return $this->lines = $lines;
     }
 
-    /** Adds a product; returns the quantity actually in the cart for that line. */
-    public function add(Product $product, ?string $size, int $qty = 1): int
+    /** Adds a product (and size); returns the quantity now in the cart for that line. */
+    public function add(Product $product, ?ProductVariant $variant, int $qty = 1): int
     {
+        $available = $variant ? $variant->stock : $product->stock;
         $items = $this->raw();
-        $key = self::lineKey($product->id, $size);
+        $key = self::lineKey($product->id, $variant?->id);
         $current = $items[$key]['qty'] ?? 0;
-        $new = max(1, min($current + $qty, $product->stock, self::MAX_QTY));
-        $items[$key] = ['product_id' => $product->id, 'size' => $size, 'qty' => $new];
+        $new = max(1, min($current + $qty, $available, self::MAX_QTY));
+        $items[$key] = ['product_id' => $product->id, 'variant_id' => $variant?->id, 'qty' => $new];
         $this->save($items);
 
         return $new;
@@ -161,7 +178,7 @@ class Cart
         $this->session->forget(self::KEY.'.coupon');
     }
 
-    /** @return array{subtotal:float, discount:float, shipping:float, total:float, coupon:?Coupon, coupon_error:?string} */
+    /** @return array{subtotal:float, discount:float, shipping:float, total:float, coupon:?Coupon, coupon_error:?string, free_over:float, to_free:float} */
     public function totals(string $zone = 'phnom-penh'): array
     {
         $subtotal = $this->subtotal();
@@ -169,6 +186,7 @@ class Cart
         $couponError = $coupon?->problemFor($subtotal);
         $discount = ($coupon && ! $couponError) ? $coupon->discountFor($subtotal) : 0.0;
         $shipping = $subtotal > 0 ? Order::shippingFor($zone, $subtotal - $discount) : 0.0;
+        $freeOver = Order::freeShippingOver();
 
         return [
             'subtotal' => $subtotal,
@@ -177,6 +195,8 @@ class Cart
             'total' => round($subtotal - $discount + $shipping, 2),
             'coupon' => $couponError ? null : $coupon,
             'coupon_error' => $couponError,
+            'free_over' => $freeOver,
+            'to_free' => $freeOver > 0 ? max(0, round($freeOver - ($subtotal - $discount), 2)) : 0,
         ];
     }
 }

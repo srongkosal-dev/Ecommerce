@@ -12,7 +12,7 @@
         </select>
         <select name="stock">
             <option value="">Any stock</option>
-            <option value="low" @selected(request('stock') === 'low')>Low (≤ 5)</option>
+            <option value="low" @selected(request('stock') === 'low')>Low (≤ {{ setting('low_stock_threshold') }})</option>
             <option value="out" @selected(request('stock') === 'out')>Out of stock</option>
         </select>
         <button class="button button-dark" type="submit">FILTER</button>
@@ -27,7 +27,8 @@
                         <td><strong>{{ $product->name }}</strong><br><small class="muted">{{ $product->sku }} · {{ $product->brand?->name }}</small></td>
                         <td>{{ $product->category->name }}</td>
                         <td>${{ number_format((float) $product->price, 2) }}@if ($product->isOnSale())<br><del class="muted">${{ number_format((float) $product->compare_at_price, 2) }}</del>@endif</td>
-                        <td><span class="status-pill {{ $product->stock === 0 ? 'status-cancelled' : ($product->stock <= 5 ? 'status-pending' : 'status-delivered') }}">{{ $product->stock }}</span></td>
+                        <td><span class="status-pill {{ $product->stock === 0 ? 'status-cancelled' : ($product->isLowStock() ? 'status-pending' : 'status-delivered') }}">{{ $product->stock }}</span>
+                            @if ($product->variants->isNotEmpty())<br><small class="muted" title="Stock per size">{{ $product->variants->map(fn ($v) => $v->size.':'.$v->stock)->implode(' ') }}</small>@endif</td>
                         <td>{{ $product->sold_count }}</td>
                         <td>{{ $product->is_active ? 'Live' : 'Hidden' }}@if ($product->is_featured) · ★@endif</td>
                         <td class="row-actions">

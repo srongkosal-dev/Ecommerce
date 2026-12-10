@@ -21,9 +21,11 @@ Route::get('/team/{team}', [ShopController::class, 'team'])->name('shop.team');
 Route::get('/brand/{brand}', [ShopController::class, 'brand'])->name('shop.brand');
 Route::get('/sale', [ShopController::class, 'sale'])->name('shop.sale');
 Route::get('/product/{product}', [ProductController::class, 'show'])->name('product.show');
+Route::get('/search/suggest', [ShopController::class, 'suggest'])->middleware('throttle:60,1')->name('search.suggest');
 
 // Cart
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
+Route::get('/cart/drawer', [CartController::class, 'drawer'])->name('cart.drawer');
 Route::post('/cart', [CartController::class, 'add'])->name('cart.add');
 Route::post('/cart/coupon', [CartController::class, 'applyCoupon'])->name('cart.coupon.apply');
 Route::delete('/cart/coupon', [CartController::class, 'removeCoupon'])->name('cart.coupon.remove');
@@ -74,6 +76,11 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::resource('products', Admin\ProductController::class)->except('show');
     Route::resource('categories', Admin\CategoryController::class)->except('show');
     Route::resource('coupons', Admin\CouponController::class)->except('show');
+    Route::resource('brands', Admin\BrandController::class)->except('show');
+    Route::resource('teams', Admin\TeamController::class)->except('show');
+    Route::resource('banners', Admin\BannerController::class)->except('show');
+    Route::get('settings', [Admin\SettingController::class, 'edit'])->name('settings.edit');
+    Route::put('settings', [Admin\SettingController::class, 'update'])->name('settings.update');
     Route::get('orders', [Admin\OrderController::class, 'index'])->name('orders.index');
     Route::get('orders/{order}', [Admin\OrderController::class, 'show'])->name('orders.show');
     Route::put('orders/{order}', [Admin\OrderController::class, 'update'])->name('orders.update');

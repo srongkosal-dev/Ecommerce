@@ -1,178 +1,245 @@
-@extends('layouts.app')
+@extends('layouts.store')
 
-@section('title', 'Football, Your Way')
+@section('title', setting('store_tagline'))
+@section('body_class', 'page-home')
 
 @section('content')
-    <section class="hero page-width" id="top" aria-labelledby="hero-title">
-        <div class="hero-copy">
-            <p class="eyebrow"><span></span> BUILT FOR THE LOVE OF THE GAME</p>
-            <h1 id="hero-title">YOUR GAME.<br>YOUR GEAR.<br><span>YOUR TEAM.</span></h1>
-            <p class="hero-description">From the first whistle to the final minutes, find the kit that keeps you moving.</p>
-            <a class="button button-red" href="{{ route('shop') }}">SHOP NOW <span aria-hidden="true">↗</span></a>
-            <div class="hero-proof"><span aria-hidden="true">✦</span> THE HOME OF FOOTBALL IN CAMBODIA</div>
-        </div>
-        <div class="hero-art" data-hero-carousel aria-label="Featured football banners">
-            @foreach ([
-                ['banners/cambodia-team.png', 'Cambodia national football team on the pitch', 'CAMBODIA / NATIONAL TEAM', route('shop.team', 'cambodia')],
-                ['banners/boeung-ket.png', 'Boeung Ket Football Club 2026/27 jersey launch', 'BOEUNG KET / NEW SEASON', route('shop.team', 'boeung-ket-fc')],
-                ['banners/barcelona.png', 'Barcelona players wearing their team kits', 'BARCELONA / CLUB COLORS', route('shop.team', 'barcelona')],
-            ] as $i => [$img, $alt, $caption, $link])
-                <img class="hero-banner-image {{ $i === 0 ? 'is-active' : '' }}" src="{{ asset('images/'.$img) }}" alt="{{ $alt }}" data-hero-slide data-caption="{{ $caption }}" data-link="{{ $link }}" aria-hidden="{{ $i === 0 ? 'false' : 'true' }}">
-            @endforeach
-            <button class="hero-slide-arrow hero-slide-prev" type="button" data-hero-prev aria-label="Show previous banner"><span aria-hidden="true">&#8249;</span></button>
-            <button class="hero-slide-arrow hero-slide-next" type="button" data-hero-next aria-label="Show next banner"><span aria-hidden="true">&#8250;</span></button>
-        </div>
-        <div class="hero-bottom">
-            <span data-hero-count>01 / 03</span>
-            <span class="hero-progress"><i></i></span>
-            <span data-hero-caption>CAMBODIA / NATIONAL TEAM</span>
-            <button class="hero-autoplay-toggle" type="button" data-hero-toggle aria-label="Pause banner slideshow">PAUSE</button>
-        </div>
-    </section>
-
-    <section class="content-section category-section shop-section-tint page-width" id="categories" aria-labelledby="category-title">
-        <div class="section-heading">
-            <div>
-                <p class="eyebrow">FIND YOUR NEXT FAVORITE</p>
-                <h2 id="category-title">SHOP BY CATEGORY</h2>
-            </div>
-            <a class="text-link" href="{{ route('shop') }}">Shop all gear <span aria-hidden="true">&#8599;</span></a>
-        </div>
-        <div class="category-grid">
-            @foreach ($categories as $category)
-                <a class="category-card" href="{{ route('shop.category', $category) }}">
-                    <div class="category-art">
-                        <img src="{{ $category->imageUrl() }}" alt="" loading="lazy">
-                        <span class="placeholder-label">{{ $category->tagline }}</span>
-                        <span class="card-arrow" aria-hidden="true">&#8599;</span>
+    {{-- Hero slideshow (Admin → Homepage banners) --}}
+    @if ($banners->isNotEmpty())
+        <section class="hero" data-hero aria-roledescription="carousel" aria-label="Featured">
+            <div class="hero-slides">
+                @foreach ($banners as $i => $banner)
+                    <div @class(['hero-slide', 'theme-'.$banner->theme, 'is-active' => $i === 0]) aria-roledescription="slide" aria-label="{{ $i + 1 }} of {{ $banners->count() }}" aria-hidden="{{ $i === 0 ? 'false' : 'true' }}">
+                        <img src="{{ $banner->imageUrl() }}" alt="" @if ($i > 0) loading="lazy" @endif>
+                        <div class="container">
+                            <div class="hero-content">
+                                @if ($banner->eyebrow)<p class="eyebrow">{{ $banner->eyebrow }}</p>@endif
+                                @if ($i === 0)<h1>{{ $banner->title }}</h1>@else<h2>{{ $banner->title }}</h2>@endif
+                                @if ($banner->subtitle)<p>{{ $banner->subtitle }}</p>@endif
+                                <div class="hero-actions">
+                                    @if ($banner->button_text && $banner->link)
+                                        <a class="btn {{ $banner->theme === 'light' ? 'btn-primary' : 'btn-white' }} btn-lg" href="{{ $banner->link }}">{{ $banner->button_text }}</a>
+                                    @endif
+                                    <a class="btn {{ $banner->theme === 'light' ? 'btn-outline' : 'btn-ghost-white' }} btn-lg" href="{{ route('shop') }}">Shop all</a>
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <h3>{{ $category->name }}</h3>
-                </a>
-            @endforeach
-        </div>
-    </section>
-
-    <section class="content-section product-section shop-section-tint page-width" id="best-sellers" aria-labelledby="bestseller-title">
-        <div class="section-heading">
-            <div>
-                <p class="eyebrow">THE CROWD FAVORITES</p>
-                <h2 id="bestseller-title">BEST SELLERS</h2>
-            </div>
-            <a class="text-link" href="{{ route('shop', ['sort' => 'best-selling']) }}">View all best sellers <span aria-hidden="true">↗</span></a>
-        </div>
-        <div class="best-seller-carousel" data-carousel>
-            <button class="best-seller-arrow best-seller-arrow-prev" type="button" data-carousel-prev aria-label="Show previous best sellers" hidden><span aria-hidden="true">&#8249;</span></button>
-            <div class="best-seller-grid" data-carousel-track tabindex="0" aria-label="Best seller products">
-                @foreach ($bestSellers as $product)
-                    @include('partials.product-card')
                 @endforeach
             </div>
-            <button class="best-seller-arrow best-seller-arrow-next" type="button" data-carousel-next aria-label="Show more best sellers"><span aria-hidden="true">&#8250;</span></button>
-        </div>
-    </section>
-
-    <section class="warehouse-sale" aria-labelledby="sale-title">
-        <div class="sale-inner page-width">
-            <div class="sale-copy">
-                <p class="eyebrow">CLEAR THE RACKS. CLAIM YOUR KIT.</p>
-                <h2 id="sale-title">WAREHOUSE<br><span>SALE</span></h2>
-                <p>Big match energy. Smaller price tags. Find your next favorite before it’s gone.</p>
-                <a class="button button-light" href="{{ route('shop.sale') }}">SHOP SALE <span aria-hidden="true">↗</span></a>
-            </div>
-            <div class="sale-art" aria-hidden="true"><span class="sale-outline">UP<br>TO</span><strong>50<sup>%</sup></strong><span class="off-label">OFF SELECT GEAR</span><i></i></div>
-            <div class="sale-footer"><span>LIMITED TIME. WHILE STOCK LASTS.</span><span>USE CODE WELCOME10 FOR 10% OFF YOUR FIRST ORDER</span></div>
-        </div>
-    </section>
-
-    <section class="content-section team-section page-width" id="teams" aria-labelledby="team-title">
-        <div class="section-heading">
-            <div>
-                <p class="eyebrow">REP YOUR COLORS</p>
-                <h2 id="team-title">SHOP BY TEAM</h2>
-            </div>
-            <a class="text-link" href="{{ route('shop.category', 'jerseys') }}">Explore team gear <span aria-hidden="true">↗</span></a>
-        </div>
-        @foreach (['NATIONAL TEAMS' => $nationalTeams, 'CLUB TEAMS' => $clubTeams] as $groupTitle => $teams)
-            <div class="team-group {{ $loop->last ? 'club-team-group' : '' }}">
-                <h3 class="team-group-title">{{ $groupTitle }}</h3>
-                <div class="team-carousel" data-carousel>
-                    <button class="best-seller-arrow best-seller-arrow-prev team-carousel-arrow" type="button" data-carousel-prev aria-label="Show previous {{ Str::lower($groupTitle) }}" hidden><span aria-hidden="true">&#8249;</span></button>
-                    <div class="{{ $loop->first ? 'national-team-grid' : 'club-team-grid' }} team-carousel-track" data-carousel-track tabindex="0" aria-label="{{ Str::title($groupTitle) }}">
-                        @foreach ($teams as $team)
-                            <a class="team-card {{ $loop->parent->first ? 'national-team-card' : '' }}" href="{{ route('shop.team', $team) }}">
-                                @if ($team->logoUrl())<img class="team-logo" src="{{ $team->logoUrl() }}" alt="" loading="lazy">@endif
-                                <span>{{ $team->name }}</span>
-                                <b aria-hidden="true">&#8599;</b>
-                            </a>
-                        @endforeach
+            @if ($banners->count() > 1)
+                <div class="hero-controls">
+                    <div class="container">
+                        <div class="hero-dots">
+                            @foreach ($banners as $i => $banner)
+                                <button type="button" @class(['is-active' => $i === 0]) aria-label="Show slide {{ $i + 1 }}"><span></span></button>
+                            @endforeach
+                        </div>
+                        <div class="hero-arrows">
+                            <button type="button" data-hero-prev aria-label="Previous slide"><x-icon name="chevron-left" /></button>
+                            <button type="button" data-hero-next aria-label="Next slide"><x-icon name="chevron-right" /></button>
+                        </div>
                     </div>
-                    <button class="best-seller-arrow best-seller-arrow-next team-carousel-arrow" type="button" data-carousel-next aria-label="Show more {{ Str::lower($groupTitle) }}"><span aria-hidden="true">&#8250;</span></button>
+                </div>
+            @endif
+        </section>
+    @else
+        <section class="hero hero-plain">
+            <div class="container">
+                <div class="hero-content">
+                    <p class="eyebrow">{{ setting('store_tagline') }}</p>
+                    <h1>Your game.<br>Your gear.</h1>
+                    <p>Boots, kits, balls and supporter gear, delivered across Cambodia.</p>
+                    <div class="hero-actions"><a class="btn btn-white btn-lg" href="{{ route('shop') }}">Shop now</a></div>
                 </div>
             </div>
-        @endforeach
-    </section>
+        </section>
+    @endif
 
-    <section class="content-section product-section arrivals-section page-width" id="new-arrivals" aria-labelledby="arrivals-title">
-        <div class="section-heading">
-            <div>
-                <p class="eyebrow">FRESH OFF THE PITCH</p>
-                <h2 id="arrivals-title">NEW ARRIVALS</h2>
-            </div>
-            <a class="text-link" href="{{ route('shop', ['sort' => 'newest']) }}">See what's new <span aria-hidden="true">↗</span></a>
+    <div class="usp-strip">
+        <div class="container">
+            <p><x-icon name="truck" :size="20" /> @if (setting('free_shipping_over') > 0) Free delivery over {{ money(setting('free_shipping_over')) }} @else Fast nationwide delivery @endif</p>
+            <p><x-icon name="cash" :size="20" /> Cash on delivery</p>
+            <p><x-icon name="refresh" :size="20" /> 14-day size exchange</p>
+            <p><x-icon name="shield" :size="20" /> Quality checked</p>
         </div>
-        <div class="product-grid">
-            @foreach ($newArrivals as $product)
-                @include('partials.product-card')
-            @endforeach
-        </div>
-    </section>
+    </div>
 
-    <section class="boot-finder" id="boot-finder" aria-labelledby="boot-title">
-        <div class="page-width">
-            <div class="section-heading">
+    {{-- Categories --}}
+    <section class="section">
+        <div class="container">
+            <div class="section-head">
                 <div>
-                    <p class="eyebrow">YOUR GAME. YOUR FIT.</p>
-                    <h2 id="boot-title">FIND YOUR PERFECT BOOTS</h2>
+                    <h2>Shop by category</h2>
+                    <p>Everything you need from kick-off to the final whistle.</p>
                 </div>
-                <p class="section-intro">A better fit starts with knowing what you need. Find your next pair by what matters to you.</p>
+                <a class="text-link hide-sm" href="{{ route('shop') }}">View all</a>
             </div>
-            <div class="finder-grid">
-                @foreach ([
-                    ['playing-surface.png', 'Playing Surface', 'Find the right sole for your pitch.', route('shop.category', 'football-boots')],
-                    ['position.png', 'Size & Fit', 'Find your size before you buy.', route('pages.size-guide')],
-                    ['brand.png', 'Brand', 'Explore the names you trust.', route('shop.category', ['football-boots', 'sort' => 'name'])],
-                    ['budget.png', 'Budget', 'Find a fit for your price range.', route('shop.category', ['football-boots', 'sort' => 'price-asc'])],
-                ] as $i => [$img, $title, $text, $link])
-                    <a class="finder-card" href="{{ $link }}">
-                        <img class="finder-card-image" src="{{ asset('images/guide/'.$img) }}" alt="" loading="lazy">
-                        <span>0{{ $i + 1 }} / BOOT GUIDE</span><strong>{{ $title }}</strong><small>{{ $text }}</small><b aria-hidden="true">&#8599;</b>
+            <div class="category-tiles">
+                @foreach ($categories as $category)
+                    <a class="category-tile" href="{{ route('shop.category', $category) }}">
+                        <div class="tile-img"><img src="{{ $category->imageUrl() }}" alt="" loading="lazy"></div>
+                        <span>{{ $category->name }} <x-icon name="arrow-right" :size="16" /></span>
                     </a>
                 @endforeach
             </div>
         </div>
     </section>
 
-    <section class="trust-section page-width" id="trust" aria-labelledby="trust-title">
-        <div class="section-heading">
-            <div>
-                <p class="eyebrow">SHOP WITH CONFIDENCE</p>
-                <h2 id="trust-title">HERE FOR EVERY MATCH</h2>
+    {{-- Best sellers --}}
+    @if ($bestSellers->isNotEmpty())
+        <section class="section" style="padding-top: 0">
+            <div class="container">
+                <div class="section-head">
+                    <div>
+                        <h2>Best sellers</h2>
+                        <p>The gear Cambodian players keep coming back for.</p>
+                    </div>
+                    <div class="section-head-actions">
+                        <a class="text-link hide-sm" href="{{ route('shop', ['sort' => 'best-selling']) }}">Shop all</a>
+                        <div class="rail-arrows">
+                            <button class="rail-arrow" type="button" data-rail-prev aria-label="Scroll left"><x-icon name="chevron-left" /></button>
+                            <button class="rail-arrow" type="button" data-rail-next aria-label="Scroll right"><x-icon name="chevron-right" /></button>
+                        </div>
+                    </div>
+                </div>
+                <div class="rail" data-rail>
+                    <div class="rail-track">
+                        @foreach ($bestSellers as $product)
+                            @include('store.partials.product-card', ['product' => $product])
+                        @endforeach
+                    </div>
+                </div>
+            </div>
+        </section>
+    @endif
+
+    {{-- Promo pair --}}
+    <section class="section" style="padding-top: 0">
+        <div class="container promo-pair">
+            <a class="promo promo-red" href="{{ route('shop.sale') }}">
+                <img src="{{ asset('images/categories/football-boots.png') }}" alt="" loading="lazy">
+                <div>
+                    <p class="eyebrow" style="color: #fff">Limited time</p>
+                    <h3>The sale is on</h3>
+                    <p>Boots, kits and training gear at their lowest prices of the season.</p>
+                    <span class="btn btn-white">Shop the sale</span>
+                </div>
+            </a>
+            <a class="promo" href="{{ route('shop.category', 'jerseys') }}">
+                <img src="{{ asset('images/categories/jerseys.jpg') }}" alt="" loading="lazy">
+                <div>
+                    <p class="eyebrow" style="color: #fff">Matchday ready</p>
+                    <h3>Wear your colours</h3>
+                    <p>Home, away and training shirts for your country and your club.</p>
+                    <span class="btn btn-white">Shop jerseys</span>
+                </div>
+            </a>
+        </div>
+    </section>
+
+    {{-- New arrivals --}}
+    @if ($newArrivals->isNotEmpty())
+        <section class="section" style="padding-top: 0">
+            <div class="container">
+                <div class="section-head">
+                    <div>
+                        <h2>Just landed</h2>
+                        <p>Fresh drops for the new season.</p>
+                    </div>
+                    <a class="text-link" href="{{ route('shop', ['sort' => 'newest']) }}">See what's new</a>
+                </div>
+                <div class="product-grid cols-4">
+                    @foreach ($newArrivals->take(8) as $product)
+                        @include('store.partials.product-card', ['product' => $product])
+                    @endforeach
+                </div>
+            </div>
+        </section>
+    @endif
+
+    {{-- Teams --}}
+    <section class="section" style="background: var(--surface-2)">
+        <div class="container">
+            <div class="section-head">
+                <div>
+                    <h2>Shop by team</h2>
+                    <p>Support your country and your club.</p>
+                </div>
+            </div>
+            <div data-tabs>
+                <div class="team-tabs" role="tablist">
+                    <button type="button" role="tab" aria-selected="true" aria-controls="teams-national">National teams</button>
+                    <button type="button" role="tab" aria-selected="false" aria-controls="teams-club">Clubs</button>
+                </div>
+                @foreach (['national' => $nationalTeams, 'club' => $clubTeams] as $type => $teams)
+                    <div class="team-grid" id="teams-{{ $type }}" role="tabpanel" @if ($type === 'club') hidden @endif>
+                        @foreach ($teams as $team)
+                            <a class="team-tile" href="{{ route('shop.team', $team) }}">
+                                <img src="{{ $team->logoUrl() }}" alt="" loading="lazy">
+                                <span>{{ $team->name }}</span>
+                            </a>
+                        @endforeach
+                    </div>
+                @endforeach
             </div>
         </div>
-        <div class="benefit-grid">
-            <div class="benefit"><span aria-hidden="true">✓</span><h3>AUTHENTIC PRODUCTS</h3><p>Gear you can trust, from brands you know.</p></div>
-            <div class="benefit"><span aria-hidden="true">↗</span><h3>FAST DELIVERY</h3><p>1–2 days in Phnom Penh, 2–4 days nationwide.</p></div>
-            <div class="benefit"><span aria-hidden="true">↻</span><h3>EASY RETURNS</h3><p>Free size exchanges within 14 days.</p></div>
-            <div class="benefit"><span aria-hidden="true">☏</span><h3>HERE TO HELP</h3><p>Our team is ready when you need a hand.</p></div>
-        </div>
-        @if ($testimonial)
-            <blockquote class="testimonial"><span class="quote-mark" aria-hidden="true">“</span>
-                <div>
-                    <div class="rating testimonial-stars" aria-label="5 out of 5 stars">★★★★★</div>
-                    <p>“{{ $testimonial->body }}”</p>
-                    <cite>{{ Str::upper($testimonial->author_name) }} <span>·</span> <a href="{{ route('product.show', $testimonial->product) }}">{{ Str::upper($testimonial->product->name) }}</a></cite>
+    </section>
+
+    {{-- Sale picks --}}
+    @if ($saleProducts->isNotEmpty())
+        <section class="section">
+            <div class="container">
+                <div class="section-head">
+                    <div>
+                        <h2><span class="text-sale">Sale</span> picks</h2>
+                        <p>Grab them before they're gone.</p>
+                    </div>
+                    <a class="text-link" href="{{ route('shop.sale') }}">All deals</a>
                 </div>
-            </blockquote>
-        @endif
+                <div class="product-grid cols-4">
+                    @foreach ($saleProducts as $product)
+                        @include('store.partials.product-card', ['product' => $product])
+                    @endforeach
+                </div>
+            </div>
+        </section>
+    @endif
+
+    {{-- Reviews --}}
+    @if ($testimonials->isNotEmpty())
+        <section class="section" style="padding-top: 0">
+            <div class="container">
+                <div class="section-head">
+                    <div>
+                        <h2>Loved by players</h2>
+                        <p>Real reviews from customers across Cambodia.</p>
+                    </div>
+                </div>
+                <div class="reviews-grid">
+                    @foreach ($testimonials as $review)
+                        <figure class="quote-card">
+                            @include('store.partials.stars', ['rating' => $review->rating])
+                            <blockquote>“{{ $review->body }}”</blockquote>
+                            <footer>
+                                <span>{{ $review->author_name }}</span>
+                                @if ($review->product)<a href="{{ route('product.show', $review->product) }}">{{ $review->product->name }}</a>@endif
+                            </footer>
+                        </figure>
+                    @endforeach
+                </div>
+            </div>
+        </section>
+    @endif
+
+    {{-- Brands --}}
+    <section class="section-tight" style="padding-bottom: 72px">
+        <div class="container">
+            <div class="brand-strip">
+                @foreach (\App\Models\Brand::orderBy('name')->get() as $brand)
+                    <a href="{{ route('shop.brand', $brand) }}">{{ $brand->name }}</a>
+                @endforeach
+            </div>
+        </div>
     </section>
 @endsection
