@@ -1,103 +1,119 @@
-@extends('layouts.app')
+@extends('layouts.store')
 
-@section('title', 'Your Bag')
-@section('main_class', 'cart-page page-width')
+@section('title', 'Your bag')
+@section('body_class', 'page-cart')
 
 @section('content')
-    @include('partials.breadcrumb', ['items' => ['Your bag' => null]])
-    <header class="cart-page-heading">
-        <p class="eyebrow">YOUR SPOTSHOP BAG</p>
-        <h1>YOUR BAG</h1>
-    </header>
+    <div class="container">
+        @include('store.partials.breadcrumb', ['items' => ['Your bag' => null]])
 
-    @if ($lines->isEmpty())
-        <section class="cart-empty-state">
-            <div class="cart-empty-icon" aria-hidden="true">&#9633;</div>
-            <p class="eyebrow">NOTHING IN YOUR BAG YET</p>
-            <h2>Your bag is empty</h2>
-            <p>Browse the shop and add a few items.</p>
-            <a class="button button-red" href="{{ route('shop') }}">START SHOPPING</a>
-        </section>
-    @else
-        @php($remaining = \App\Models\Order::FREE_SHIPPING_OVER - ($totals['subtotal'] - $totals['discount']))
-        <div class="free-ship-meter">
-            @if ($remaining > 0)
-                <p>You're <strong>${{ number_format($remaining, 2) }}</strong> away from free delivery.</p>
-            @else
-                <p><strong>Nice! Your order ships free.</strong></p>
-            @endif
-            <i><b style="width: {{ min(100, round(($totals['subtotal'] - $totals['discount']) / \App\Models\Order::FREE_SHIPPING_OVER * 100)) }}%"></b></i>
-        </div>
-
-        <div class="cart-layout">
-            <section class="cart-items-panel" aria-labelledby="cart-items-title">
-                <div class="cart-items-heading">
-                    <h2 id="cart-items-title">Your items ({{ $lines->sum('qty') }})</h2>
-                    <form method="post" action="{{ route('cart.clear') }}">
-                        @csrf @method('DELETE')
-                        <button type="submit" class="cart-clear-button">Clear bag</button>
-                    </form>
+        @if ($lines->isEmpty())
+            <div class="empty-state" style="margin: 16px 0 72px">
+                <x-icon name="bag" :size="56" :stroke="1.2" />
+                <h2>Your bag is empty</h2>
+                <p>Looks like you haven't added anything yet. Find your next boots, kit or ball.</p>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center">
+                    <a class="btn btn-primary" href="{{ route('shop') }}">Start shopping</a>
+                    @guest<a class="btn btn-outline" href="{{ route('login') }}">Sign in</a>@endguest
                 </div>
-                <div class="cart-items">
-                    @foreach ($lines as $line)
-                        <article class="cart-item">
-                            <a class="cart-item-image" href="{{ route('product.show', $line->product) }}">
-                                <img src="{{ $line->product->imageUrl() }}" alt="{{ $line->product->name }}" loading="lazy">
-                            </a>
-                            <div class="cart-item-details">
-                                <h2><a href="{{ route('product.show', $line->product) }}">{{ $line->product->name }}</a></h2>
-                                <p>{{ $line->product->category->name }}@if ($line->size) · Size {{ $line->size }}@endif</p>
-                                <strong>${{ number_format($line->price, 2) }}</strong>
-                                @if ($line->product->stock <= 5)<p class="low-stock-note">Only {{ $line->product->stock }} left</p>@endif
-                            </div>
-                            <div class="cart-item-controls">
-                                <form method="post" action="{{ route('cart.update', $line->key) }}">
-                                    @csrf @method('PATCH')
-                                    <input type="hidden" name="quantity" value="{{ $line->qty - 1 }}">
-                                    <button type="submit" aria-label="Remove one {{ $line->product->name }}">−</button>
-                                </form>
-                                <span aria-label="Quantity">{{ $line->qty }}</span>
-                                <form method="post" action="{{ route('cart.update', $line->key) }}">
-                                    @csrf @method('PATCH')
-                                    <input type="hidden" name="quantity" value="{{ $line->qty + 1 }}">
-                                    <button type="submit" aria-label="Add one {{ $line->product->name }}" @disabled($line->qty >= min($line->product->stock, \App\Services\Cart::MAX_QTY))>+</button>
-                                </form>
-                                <form method="post" action="{{ route('cart.remove', $line->key) }}">
-                                    @csrf @method('DELETE')
-                                    <button type="submit" class="cart-item-remove">Remove</button>
-                                </form>
-                            </div>
-                            <strong class="cart-item-total">${{ number_format($line->total, 2) }}</strong>
-                        </article>
-                    @endforeach
-                </div>
-            </section>
+            </div>
+        @else
+            <h1 class="page-title">Your bag <small>{{ $lines->sum('qty') }} {{ Str::plural('item', $lines->sum('qty')) }}</small></h1>
 
-            <aside class="cart-summary" aria-labelledby="cart-summary-title">
-                <h2 id="cart-summary-title">ORDER SUMMARY</h2>
-                @include('partials.totals', ['totals' => $totals, 'shippingNote' => 'Estimated for Phnom Penh. Final cost at checkout.'])
+            <div class="cart-layout">
+                <section aria-label="Items in your bag">
+                    @if ($totals['free_over'] > 0)
+                        <div class="free-ship" style="border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 16px">
+                            @if ($totals['to_free'] > 0)
+                                <p>Add <strong>{{ money($totals['to_free']) }}</strong> more to get <strong>free delivery</strong>.</p>
+                            @else
+                                <p><x-icon name="check" :size="16" /> Nice! Your order ships <strong>free</strong>.</p>
+                            @endif
+                            <div class="progress"><span style="width: {{ min(100, round(($totals['subtotal'] - $totals['discount']) / $totals['free_over'] * 100)) }}%"></span></div>
+                        </div>
+                    @endif
 
-                @if ($totals['coupon'])
-                    <form class="coupon-applied" method="post" action="{{ route('cart.coupon.remove') }}">
-                        @csrf @method('DELETE')
-                        <span>Code <strong>{{ $totals['coupon']->code }}</strong> ({{ $totals['coupon']->label() }})</span>
-                        <button type="submit" class="text-button">Remove</button>
-                    </form>
-                @else
-                    <form class="coupon-form" method="post" action="{{ route('cart.coupon.apply') }}">
-                        @csrf
-                        <label class="sr-only" for="coupon-code">Discount code</label>
-                        <input id="coupon-code" name="code" placeholder="Discount code" value="{{ old('code') }}" maxlength="40" autocomplete="off">
-                        <button type="submit" class="button button-dark">APPLY</button>
-                    </form>
-                    @error('code')<p class="field-error">{{ $message }}</p>@enderror
-                    @if ($totals['coupon_error'])<p class="field-error">{{ $totals['coupon_error'] }}</p>@endif
-                @endif
+                    <div class="cart-lines">
+                        @foreach ($lines as $line)
+                            <article class="cart-line">
+                                <a class="line-thumb" href="{{ route('product.show', $line->product) }}"><img src="{{ $line->product->imageUrl() }}" alt="{{ $line->product->name }}"></a>
+                                <div>
+                                    <div class="cart-line-top">
+                                        <div>
+                                            <h2><a href="{{ route('product.show', $line->product) }}">{{ $line->product->name }}</a></h2>
+                                            <div class="cart-line-meta">
+                                                @if ($line->product->kicker)<span>{{ $line->product->kicker }}</span>@endif
+                                                @if ($line->size)<span>Size {{ $line->size }}</span>@endif
+                                                <span>{{ money($line->price) }} each</span>
+                                                @if ($line->available <= (int) setting('low_stock_threshold'))<span style="color: var(--warning); font-weight: 600">Only {{ $line->available }} left</span>@endif
+                                            </div>
+                                        </div>
+                                        <strong>{{ money($line->total) }}</strong>
+                                    </div>
+                                    <div class="cart-line-actions">
+                                        <form method="post" action="{{ route('cart.update', $line->key) }}" data-qty-form>
+                                            @csrf @method('PATCH')
+                                            <div class="qty">
+                                                <button type="button" data-qty-step="-1" aria-label="Decrease quantity"><x-icon name="minus" :size="16" /></button>
+                                                <input type="number" name="quantity" value="{{ $line->qty }}" min="0" max="{{ $line->available }}" aria-label="Quantity" onchange="this.form.requestSubmit()">
+                                                <button type="button" data-qty-step="1" aria-label="Increase quantity" @disabled($line->qty >= $line->available)><x-icon name="plus" :size="16" /></button>
+                                            </div>
+                                        </form>
+                                        <form method="post" action="{{ route('wishlist.toggle', $line->product) }}">
+                                            @csrf
+                                            <button type="submit" class="text-button"><x-icon name="heart" :size="16" /> Save for later</button>
+                                        </form>
+                                        <form method="post" action="{{ route('cart.remove', $line->key) }}">
+                                            @csrf @method('DELETE')
+                                            <button type="submit" class="text-button"><x-icon name="trash" :size="16" /> Remove</button>
+                                        </form>
+                                    </div>
+                                </div>
+                            </article>
+                        @endforeach
+                    </div>
+                    <div style="display: flex; justify-content: space-between; gap: 12px; margin-top: 20px">
+                        <a class="link-muted" href="{{ route('shop') }}">← Continue shopping</a>
+                        <form method="post" action="{{ route('cart.clear') }}" data-confirm="Remove everything from your bag?">
+                            @csrf @method('DELETE')
+                            <button type="submit" class="text-button">Empty bag</button>
+                        </form>
+                    </div>
+                </section>
 
-                <a class="button button-red cart-checkout-button" href="{{ route('checkout') }}">CHECKOUT <span aria-hidden="true">→</span></a>
-                <a class="cart-continue-link" href="{{ route('shop') }}">CONTINUE SHOPPING <span aria-hidden="true">&#8599;</span></a>
-                <p class="secure-note">🔒 Secure checkout · Cash on delivery or ABA Pay</p>
-            </aside>
-        </div>
-    @endif
+                <aside class="summary-card">
+                    <h2>Order summary</h2>
+                    @if ($totals['coupon'])
+                        <div class="coupon-applied">
+                            <span><x-icon name="check" :size="16" /> {{ $totals['coupon']->code }} · {{ $totals['coupon']->label() }}</span>
+                            <form method="post" action="{{ route('cart.coupon.remove') }}">@csrf @method('DELETE')<button type="submit">Remove</button></form>
+                        </div>
+                    @else
+                        <div>
+                            <form class="coupon-form" method="post" action="{{ route('cart.coupon.apply') }}">
+                                @csrf
+                                <label class="sr-only" for="coupon">Discount code</label>
+                                <input id="coupon" name="code" placeholder="Discount code" value="{{ old('code') }}" maxlength="40" autocomplete="off">
+                                <button class="btn btn-outline" type="submit">Apply</button>
+                            </form>
+                            @error('code')<p class="field-error" style="margin-top: 6px">{{ $message }}</p>@enderror
+                            @if ($totals['coupon_error'])<p class="field-error" style="margin-top: 6px">{{ $totals['coupon_error'] }}</p>@endif
+                        </div>
+                    @endif
+                    <dl class="totals">
+                        <div><dt>Subtotal</dt><dd>{{ money($totals['subtotal']) }}</dd></div>
+                        @if ($totals['discount'] > 0)<div class="is-discount"><dt>Discount</dt><dd>−{{ money($totals['discount']) }}</dd></div>@endif
+                        <div><dt>Delivery</dt><dd>{{ $totals['shipping'] > 0 ? 'from '.money(collect(\App\Models\Order::shippingZones())->min('fee')) : 'Free' }}</dd></div>
+                        <div class="is-total"><dt>Estimated total</dt><dd>{{ money($totals['subtotal'] - $totals['discount'] + ($totals['shipping'] > 0 ? collect(\App\Models\Order::shippingZones())->min('fee') : 0)) }}</dd></div>
+                    </dl>
+                    <a class="btn btn-primary btn-lg btn-block" href="{{ route('checkout') }}">Checkout <x-icon name="arrow-right" :size="18" /></a>
+                    <div class="trust-row">
+                        <span><x-icon name="shield" :size="16" /> Secure checkout</span>
+                        <span><x-icon name="cash" :size="16" /> Cash on delivery</span>
+                        <span><x-icon name="refresh" :size="16" /> Easy exchanges</span>
+                    </div>
+                </aside>
+            </div>
+        @endif
+    </div>
 @endsection

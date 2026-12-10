@@ -7,7 +7,6 @@ use App\Services\Cart;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class CartController extends Controller
@@ -16,62 +15,70 @@ class CartController extends Controller
 
     public function index(Request $request): View
     {
-        $zone = $request->session()->get('checkout.zone', 'phnom-penh');
-
         return view('cart.index', [
             'lines' => $this->cart->lines(),
-            'totals' => $this->cart->totals($zone),
+            'totals' => $this->cart->totals($request->session()->get('checkout.zone', 'phnom-penh')),
         ]);
+    }
+
+    /** The slide-out bag, rendered for the drawer. */
+    public function drawer(): JsonResponse
+    {
+        return $this->json(true, null);
     }
 
     public function add(Request $request): RedirectResponse|JsonResponse
     {
         $data = $request->validate([
             'product_id' => ['required', 'integer', 'exists:products,id'],
+            'variant_id' => ['nullable', 'integer'],
             'quantity' => ['nullable', 'integer', 'min:1', 'max:'.Cart::MAX_QTY],
-            'size' => ['nullable', 'string', 'max:20'],
         ]);
 
-        $product = Product::active()->findOrFail($data['product_id']);
+        $product = Product::active()->with('variants')->findOrFail($data['product_id']);
+        $variant = null;
 
-        if ($product->hasSizes() && ! $product->needsSizeChoice() && empty($data['size'])) {
-            $data['size'] = $product->sizes[0];
-        }
         if ($product->hasSizes()) {
-            $request->merge(['size' => $data['size'] ?? null])->validate(['size' => ['required', Rule::in($product->sizes)]], [
-                'size.required' => 'Please choose a size.',
-                'size.in' => 'Please choose an available size.',
-            ]);
+            $variant = ! empty($data['variant_id'])
+                ? $product->variants->firstWhere('id', (int) $data['variant_id'])
+                : $product->singleVariant();
+            if (! $variant) {
+                return $this->fail($request, 'Please choose a size.', 'variant_id');
+            }
+            if (! $variant->inStock()) {
+                return $this->fail($request, "Sorry, size {$variant->size} is sold out.", 'variant_id');
+            }
+        } elseif (! $product->inStock()) {
+            return $this->fail($request, "Sorry, {$product->name} is sold out.");
         }
-        $size = $product->hasSizes() ? $data['size'] : null;
 
-        if (! $product->inStock()) {
-            return $this->respond($request, false, "Sorry, {$product->name} is sold out.");
-        }
-
-        $this->cart->add($product, $size, (int) ($data['quantity'] ?? 1));
-        $message = $product->name.($size ? " (size {$size})" : '').' added to your bag.';
+        $this->cart->add($product, $variant, (int) ($data['quantity'] ?? 1));
 
         if ($request->boolean('buy_now')) {
             return redirect()->route('checkout');
         }
 
-        return $this->respond($request, true, $message);
+        $message = $product->name.($variant && $product->needsSizeChoice() ? " (size {$variant->size})" : '').' added to your bag.';
+        if ($request->expectsJson()) {
+            return $this->json(true, $message);
+        }
+
+        return back()->with('success', $message);
     }
 
-    public function update(Request $request, string $key): RedirectResponse
+    public function update(Request $request, string $key): RedirectResponse|JsonResponse
     {
         $data = $request->validate(['quantity' => ['required', 'integer', 'min:0', 'max:'.Cart::MAX_QTY]]);
         $this->cart->update($key, (int) $data['quantity']);
 
-        return back()->with('success', 'Cart updated.');
+        return $request->expectsJson() ? $this->json(true, null) : back()->with('success', 'Bag updated.');
     }
 
-    public function remove(string $key): RedirectResponse
+    public function remove(Request $request, string $key): RedirectResponse|JsonResponse
     {
         $this->cart->remove($key);
 
-        return back()->with('success', 'Item removed from your bag.');
+        return $request->expectsJson() ? $this->json(true, 'Item removed.') : back()->with('success', 'Item removed from your bag.');
     }
 
     public function clear(): RedirectResponse
@@ -99,12 +106,25 @@ class CartController extends Controller
         return back()->with('success', 'Discount code removed.');
     }
 
-    private function respond(Request $request, bool $ok, string $message): RedirectResponse|JsonResponse
+    private function json(bool $ok, ?string $message, int $status = 200): JsonResponse
+    {
+        return response()->json([
+            'ok' => $ok,
+            'message' => $message,
+            'count' => $this->cart->count(),
+            'drawer' => view('cart._drawer', [
+                'lines' => $this->cart->lines(),
+                'totals' => $this->cart->totals(session('checkout.zone', 'phnom-penh')),
+            ])->render(),
+        ], $status);
+    }
+
+    private function fail(Request $request, string $message, string $field = 'cart'): RedirectResponse|JsonResponse
     {
         if ($request->expectsJson()) {
-            return response()->json(['ok' => $ok, 'message' => $message, 'count' => $this->cart->count()], $ok ? 200 : 422);
+            return response()->json(['ok' => false, 'message' => $message, 'errors' => [$field => [$message]]], 422);
         }
 
-        return back()->with($ok ? 'success' : 'error', $message);
+        return back()->withErrors([$field => $message])->with('error', $message);
     }
 }

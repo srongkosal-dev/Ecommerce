@@ -38,18 +38,66 @@
             </section>
             <div>
                 <section class="admin-card">
-                    <h2>Pricing &amp; stock</h2>
+                    <h2>Pricing</h2>
                     <div class="form-grid">
                         <label class="form-field"><span>Price (USD)</span><input type="number" step="0.01" min="0" name="price" value="{{ old('price', $product->price) }}" required>@error('price')<em class="field-error">{{ $message }}</em>@enderror</label>
-                        <label class="form-field"><span>Compare-at price</span><input type="number" step="0.01" min="0" name="compare_at_price" value="{{ old('compare_at_price', $product->compare_at_price) }}" placeholder="for sales">@error('compare_at_price')<em class="field-error">{{ $message }}</em>@enderror</label>
-                        <label class="form-field"><span>Stock</span><input type="number" min="0" name="stock" value="{{ old('stock', $product->stock) }}" required>@error('stock')<em class="field-error">{{ $message }}</em>@enderror</label>
-                        <label class="form-field"><span>Sizes (comma separated)</span><input name="sizes" value="{{ old('sizes', implode(', ', $product->sizes ?? [])) }}" placeholder="S, M, L, XL"></label>
+                        <label class="form-field"><span>Compare-at price</span><input type="number" step="0.01" min="0" name="compare_at_price" value="{{ old('compare_at_price', $product->compare_at_price) }}" placeholder="shows a sale badge">@error('compare_at_price')<em class="field-error">{{ $message }}</em>@enderror</label>
                     </div>
                 </section>
+                @php($variantRows = old('variants', $product->exists ? $product->variants->map(fn ($v) => ['size' => $v->size, 'stock' => $v->stock])->all() : []))
+                <section class="admin-card" data-variants>
+                    <h2>Sizes &amp; stock</h2>
+                    <p class="admin-hint">Add one row per size with its own stock. Leave the table empty for products without sizes.</p>
+                    <div class="variant-presets">
+                        <span>Quick add:</span>
+                        <button type="button" class="chip" data-variant-preset="S,M,L,XL,XXL">Clothing S–XXL</button>
+                        <button type="button" class="chip" data-variant-preset="39,40,41,42,43,44,45">Boots 39–45</button>
+                        <button type="button" class="chip" data-variant-preset="3,4,5">Balls 3–5</button>
+                        <button type="button" class="chip" data-variant-preset="7,8,9,10">Gloves 7–10</button>
+                    </div>
+                    <table class="variant-table">
+                        <thead><tr><th>Size</th><th>Stock</th><th></th></tr></thead>
+                        <tbody data-variant-rows>
+                            @foreach ($variantRows as $i => $row)
+                                <tr>
+                                    <td><input name="variants[{{ $i }}][size]" value="{{ $row['size'] ?? '' }}" maxlength="20" required></td>
+                                    <td><input type="number" min="0" name="variants[{{ $i }}][stock]" value="{{ $row['stock'] ?? 0 }}"></td>
+                                    <td><button type="button" class="icon-btn" data-variant-remove aria-label="Remove size">×</button></td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                    <template data-variant-template>
+                        <tr>
+                            <td><input name="variants[__i__][size]" maxlength="20" required></td>
+                            <td><input type="number" min="0" name="variants[__i__][stock]" value="10"></td>
+                            <td><button type="button" class="icon-btn" data-variant-remove aria-label="Remove size">×</button></td>
+                        </tr>
+                    </template>
+                    <button type="button" class="button button-ghost button-sm" data-variant-add>+ Add size</button>
+                    <label class="form-field" data-plain-stock @if ($variantRows) hidden @endif><span>Stock (products without sizes)</span><input type="number" min="0" name="stock" value="{{ old('stock', $product->stock) }}">@error('stock')<em class="field-error">{{ $message }}</em>@enderror</label>
+                    <p class="admin-hint" data-total-stock @unless ($variantRows) hidden @endunless>Total stock: <b>{{ collect($variantRows)->sum('stock') }}</b></p>
+                </section>
                 <section class="admin-card">
-                    <h2>Image</h2>
-                    <img class="admin-preview" src="{{ $product->exists ? $product->imageUrl() : asset('images/categories/football-boots.png') }}" alt="">
-                    <label class="form-field"><span>Upload new image (max 4 MB)</span><input type="file" name="image_upload" accept="image/*">@error('image_upload')<em class="field-error">{{ $message }}</em>@enderror</label>
+                    <h2>Photos</h2>
+                    @if ($product->exists && $product->images->isNotEmpty())
+                        <p class="admin-hint">The first photo is the cover. Change the numbers to reorder; tick to delete.</p>
+                        <div class="gallery-admin">
+                            @foreach ($product->images as $image)
+                                <figure>
+                                    <img src="{{ $image->url() }}" alt="">
+                                    <figcaption>
+                                        <input type="number" min="0" name="image_order[{{ $image->id }}]" value="{{ $image->sort_order }}" aria-label="Position">
+                                        <label><input type="checkbox" name="remove_images[]" value="{{ $image->id }}"> Delete</label>
+                                    </figcaption>
+                                </figure>
+                            @endforeach
+                        </div>
+                    @endif
+                    <label class="form-field"><span>Add photos (up to 10, max 4 MB each)</span><input type="file" name="images[]" accept="image/*" multiple>
+                        @error('images')<em class="field-error">{{ $message }}</em>@enderror
+                        @error('images.*')<em class="field-error">{{ $message }}</em>@enderror
+                    </label>
                 </section>
                 <section class="admin-card">
                     <h2>Visibility</h2>

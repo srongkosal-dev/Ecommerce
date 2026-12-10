@@ -5,24 +5,37 @@ A full football e-commerce store for Cambodia, built with **Laravel 12**, Blade,
 ## Features
 
 **Storefront**
-- Home page with hero slideshow, categories, best sellers, new arrivals, shop-by-team and boot guide
-- Catalogue with search, category / brand / team / sale pages, filters (size, brand, price, in stock), sorting and pagination
-- Product pages with size picker, stock status, sale pricing, reviews and star ratings, related products
-- Session cart with quantities, stock limits, discount codes and a free-delivery meter
-- Guest or member checkout: delivery zones (Phnom Penh / provinces), cash on delivery or ABA Pay / KHQR transfer
-- Order confirmation page and email, stock reserved at checkout and restored on cancellation
-- Customer accounts: order history and tracking, cancel pending orders, wishlist, profile and password
-- Help & FAQ, delivery and returns, size guide, contact form, newsletter sign-up
+- Modern responsive design: sticky header with mega menus (categories, brands, teams), rotating announcement bar, mobile menu drawer
+- Live search suggestions as you type (products, categories and teams)
+- Home page with a full-width banner slideshow, category tiles, best-seller carousel, promos, new arrivals, shop-by-team tabs, sale picks and reviews
+- Catalogue with multi-select filters (category, brand, size, price range, in stock, on sale), removable filter chips, sorting and pagination; filters slide in from the side on phones
+- Product cards with hover photo, sale / new / sold-out badges, wishlist heart and quick add by size
+- Product pages with a photo gallery (thumbnails, swipe, click to zoom), size buttons with stock per size ("2 left"), quantity stepper, buy now, delivery info, specs, reviews and a sticky add-to-bag bar on phones
+- Slide-out bag drawer: change quantities, remove items and see the free-delivery progress without leaving the page
+- Bag page with discount codes; secure checkout with delivery zones and payment methods; order confirmation with progress tracker and email
+- Customer accounts: order history and tracking, cancel orders, wishlist, profile and password
+- Help & FAQ, size guide, contact form, newsletter sign-up
 
 **Admin panel** (`/admin`)
 - Dashboard: revenue, orders, customers, 14-day sales chart, top sellers, low-stock alerts
-- Products (with image upload, sizes, sale price, featured / new flags), categories, coupons
-- Orders: filter by status, search, update order and payment status
-- Customers, reviews moderation, contact messages, newsletter subscribers
+- Products with **sizes and stock per size**, **multiple photos** (reorder, delete), sale price, featured / new flags
+- Categories, **brands**, **teams** (with crest upload), coupons
+- **Homepage banners**: add, reorder and hide the slides on the home page
+- **Store settings**: store name, tagline, announcement bar, contact details, social links, delivery fees and times, free-delivery threshold, payment methods, ABA account, low-stock warning level, products per page. No code changes needed.
+- Orders: filter, search, update order and payment status (cancelling puts stock back, per size)
+- Customers, review moderation, contact messages, newsletter subscribers
 
 ## Run locally
 
 Requirements: PHP 8.2+, Composer, Node 18+.
+
+### One click (Windows)
+
+Double-click **`Start SpotShop.bat`**. The first run installs packages, creates the database with demo products and builds the styles (a few minutes); after that it starts in seconds. Your browser opens the shop automatically; close the black window to stop it. If port 8000 is busy it picks the next free one and shows the address in the window.
+
+Tip: right-click `Start SpotShop.bat` → **Send to → Desktop (create shortcut)** to start the shop from your desktop.
+
+### Manually
 
 ```powershell
 composer install
@@ -45,7 +58,7 @@ Demo discount codes: `WELCOME10` (10% off), `GOAL5` ($5 off orders over $40), `K
 
 ## Configuration
 
-Store contact details and the ABA account shown to customers who choose bank transfer are read from `.env`:
+Most things are changed in **Admin → Settings** (store name, contact details, delivery fees, payment methods, ABA account and more). The values in `config/shop.php` are only the defaults; some of them can also be set in `.env`:
 
 ```dotenv
 SHOP_PHONE="+855 12 345 678"
@@ -57,7 +70,7 @@ SHOP_ABA_ACCOUNT_NUMBER="000 000 000"
 
 Order emails use Laravel's mailer. By default `MAIL_MAILER=log` writes them to `storage/logs/laravel.log`; set SMTP settings in `.env` to send real emails.
 
-Delivery fees and the free-delivery threshold are in `app/Models/Order.php` (`SHIPPING_ZONES`, `FREE_SHIPPING_OVER`).
+Homepage slides are managed in **Admin → Homepage banners**.
 
 ## Tests
 
@@ -65,7 +78,7 @@ Delivery fees and the free-delivery threshold are in `app/Models/Order.php` (`SH
 php artisan test
 ```
 
-The feature tests in `tests/Feature/ShopTest.php` cover browsing, cart, coupons, checkout, stock handling, accounts, wishlist, reviews and the admin panel.
+The feature tests in `tests/Feature/ShopTest.php` cover browsing, filters, search suggestions, the bag drawer, coupons, checkout, stock per size, store settings, accounts, wishlist, reviews and the admin panel.
 
 ## Project layout
 
@@ -73,12 +86,14 @@ The feature tests in `tests/Feature/ShopTest.php` cover browsing, cart, coupons,
 app/
   Http/Controllers/        Storefront, cart, checkout, account controllers
   Http/Controllers/Admin/  Admin panel controllers
-  Models/                  Product, Category, Brand, Team, Order, OrderItem, Coupon, Review…
+  Models/                  Product, ProductVariant (sizes), ProductImage, Banner, Setting, Order…
   Services/Cart.php        Session cart (prices and stock always re-read from the database)
   Services/OrderPlacer.php Places orders atomically, reserves and restores stock
 database/seeders/          Demo catalogue, teams, coupons, reviews and orders
-resources/views/           Blade templates (layouts, partials, shop, admin…)
-resources/css/             site.css (original design), shop.css, admin.css
+resources/views/           Blade templates: layouts/store (shop), layouts/admin, store/partials, components/icon
+resources/css/store.css    Storefront design (self-hosted Inter + Barlow Condensed fonts)
+resources/js/store.js      Drawers, search, gallery, sliders, filters, AJAX bag and wishlist
+resources/css/admin.css    Admin panel styles (with app.css / app.js)
 public/images/             Product, category, team and banner images
 legacy-data/               Private backup of an older SQLite database (git-ignored)
 ```

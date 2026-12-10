@@ -17,7 +17,7 @@ class AccountController extends Controller
         $user = $request->user();
 
         return view('account.index', [
-            'orders' => $user->orders()->withCount('items')->paginate(10),
+            'orders' => $user->orders()->with('items')->withCount('items')->paginate(10),
             'stats' => [
                 'orders' => $user->orders()->count(),
                 'spent' => (float) $user->orders()->where('status', '!=', 'cancelled')->sum('total'),

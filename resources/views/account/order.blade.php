@@ -1,59 +1,62 @@
-@extends('layouts.app')
+@extends('layouts.store')
 
 @section('title', 'Order '.$order->number)
-@section('main_class', 'cart-page page-width account-page')
 
 @section('content')
-    @include('partials.breadcrumb', ['items' => ['My account' => route('account.index'), $order->number => null]])
-    <header class="cart-page-heading">
-        <p class="eyebrow">PLACED {{ Str::upper($order->created_at->format('M j, Y · H:i')) }}</p>
-        <h1>ORDER {{ $order->number }}</h1>
-    </header>
+    <div class="container">
+        @include('store.partials.breadcrumb', ['items' => ['My account' => route('account.index'), $order->number => null]])
+        <div class="account-layout">
+            @include('account._nav')
+            <div style="display: grid; gap: 16px">
+                <header class="account-hello" style="margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px">
+                    <div>
+                        <h1>Order {{ $order->number }}</h1>
+                        <p>Placed {{ $order->created_at->format('M j, Y \a\t H:i') }}</p>
+                    </div>
+                    @include('account._status', ['status' => $order->status])
+                </header>
 
-    @php($steps = ['pending', 'processing', 'shipped', 'delivered'])
-    @if ($order->status === 'cancelled')
-        <p class="flash flash-error">This order was cancelled.</p>
-    @else
-        <ol class="order-progress">
-            @foreach ($steps as $step)
-                <li @class(['is-done' => array_search($order->status, $steps) >= $loop->index])>{{ \App\Models\Order::STATUSES[$step] }}</li>
-            @endforeach
-        </ol>
-    @endif
+                <div class="panel">@include('store.partials.order-tracker', ['order' => $order])</div>
 
-    <div class="cart-layout">
-        <section class="cart-items-panel">
-            <div class="cart-items-heading"><h2>Items</h2></div>
-            <div class="cart-items">
-                @foreach ($order->items as $item)
-                    <article class="cart-item order-item">
-                        <div class="cart-item-image"><img src="{{ asset($item->product_image ?: 'images/categories/football-boots.png') }}" alt="" loading="lazy"></div>
-                        <div class="cart-item-details">
-                            <h2>@if ($item->product)<a href="{{ route('product.show', $item->product) }}">{{ $item->product_name }}</a>@else{{ $item->product_name }}@endif</h2>
-                            <p>@if ($item->size)Size {{ $item->size }} · @endif Qty {{ $item->quantity }} × ${{ number_format((float) $item->price, 2) }}</p>
-                        </div>
-                        <strong class="cart-item-total">${{ number_format((float) $item->line_total, 2) }}</strong>
-                    </article>
-                @endforeach
+                @include('store.partials.aba-box', ['order' => $order])
+
+                <div class="panel">
+                    <table class="line-table">
+                        @foreach ($order->items as $item)
+                            <tr>
+                                <td><div class="item"><img src="{{ asset($item->product_image ?: 'images/categories/football-boots.png') }}" alt="" loading="lazy">
+                                    <div>
+                                        @if ($item->product)<a class="text-link" href="{{ route('product.show', $item->product) }}">{{ $item->product_name }}</a>@else<strong>{{ $item->product_name }}</strong>@endif
+                                        <br><span class="muted">@if ($item->size)Size {{ $item->size }} · @endif Qty {{ $item->quantity }} × {{ money($item->price) }}</span>
+                                    </div></div></td>
+                                <td>{{ money($item->line_total) }}</td>
+                            </tr>
+                        @endforeach
+                    </table>
+                    <div style="max-width: 360px; margin: 18px 0 0 auto">@include('store.partials.order-totals', ['order' => $order])</div>
+                </div>
+
+                <div class="panel info-grid">
+                    <div>
+                        <h3>Delivery</h3>
+                        <p>{{ $order->customer_name }}<br>{{ $order->shipping_address }}<br>{{ $order->shipping_city }} · {{ $order->zoneLabel() }}<br>{{ $order->customer_phone }}</p>
+                    </div>
+                    <div>
+                        <h3>Payment</h3>
+                        <p>{{ $order->paymentMethodLabel() }}<br><span class="muted">{{ $order->paymentStatusLabel() }}</span></p>
+                    </div>
+                </div>
+
+                <div style="display: flex; flex-wrap: wrap; gap: 10px">
+                    @if ($order->isCancellable())
+                        <form method="post" action="{{ route('account.order.cancel', $order) }}" data-confirm="Cancel this order? Items go back into stock.">
+                            @csrf
+                            <button class="btn btn-outline" type="submit">Cancel order</button>
+                        </form>
+                    @endif
+                    <a class="btn btn-outline" href="{{ route('pages.contact') }}">Need help? Contact us</a>
+                </div>
             </div>
-        </section>
-        <aside class="cart-summary">
-            <h2>SUMMARY</h2>
-            @include('partials.order-totals')
-            <h3 class="summary-sub">Delivery</h3>
-            <p class="address-block">{{ $order->customer_name }}<br>{{ $order->shipping_address }}<br>{{ $order->shipping_city }} · {{ $order->zoneLabel() }}<br>{{ $order->customer_phone }}</p>
-            <h3 class="summary-sub">Payment</h3>
-            <p class="address-block">{{ $order->paymentMethodLabel() }} · {{ $order->paymentStatusLabel() }}</p>
-            @if ($order->payment_method === 'aba' && $order->payment_status === 'unpaid' && $order->status !== 'cancelled')
-                <p class="address-block">Send ${{ number_format((float) $order->total, 2) }} to {{ config('shop.aba.account_name') }} ({{ config('shop.aba.account_number') }}) with reference <strong>{{ $order->number }}</strong>.</p>
-            @endif
-            @if ($order->status === 'pending')
-                <form method="post" action="{{ route('account.order.cancel', $order) }}" onsubmit="return confirm('Cancel this order?')">
-                    @csrf
-                    <button class="button cart-checkout-button button-outline" type="submit">CANCEL ORDER</button>
-                </form>
-            @endif
-            <a class="cart-continue-link" href="{{ route('pages.contact') }}">NEED HELP? CONTACT US</a>
-        </aside>
+        </div>
     </div>
 @endsection

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Banner;
 use App\Models\Brand;
 use App\Models\Category;
 use App\Models\Coupon;
@@ -143,7 +144,6 @@ class ShopSeeder extends Seeder
                 'price' => $price,
                 'compare_at_price' => $compare,
                 'stock' => $stock,
-                'sizes' => $sizes ? self::SIZES[$sizes] : null,
                 'specs' => array_filter([
                     'Brand' => $brand,
                     'Team' => $team,
@@ -158,8 +158,26 @@ class ShopSeeder extends Seeder
             ]);
             $product->forceFill(['created_at' => now()->subDays($new ? random_int(1, 10) : random_int(20, 200))])->save();
 
-            return $product;
+            if ($sizes) {
+                $list = self::SIZES[$sizes];
+                foreach ($list as $j => $size) {
+                    // Spread stock over sizes, middle sizes get the most.
+                    $share = intdiv($stock, count($list)) + ($j < $stock % count($list) ? 1 : 0);
+                    $product->variants()->create(['size' => $size, 'stock' => $share, 'sort_order' => $j]);
+                }
+            }
+            if ($image) {
+                $product->images()->create(['path' => 'images/products/'.$image, 'sort_order' => 0]);
+            }
+            // A second "on the pitch" photo for the national team kits (gallery + hover demo).
+            if ($team === 'Cambodia' && $image) {
+                $product->images()->create(['path' => 'images/banners/cambodia-team.png', 'sort_order' => 1]);
+            }
+
+            return $product->load('variants');
         });
+
+        self::seedBanners();
 
         Coupon::create(['code' => 'WELCOME10', 'type' => 'percent', 'value' => 10, 'min_subtotal' => 0, 'is_active' => true]);
         Coupon::create(['code' => 'GOAL5', 'type' => 'fixed', 'value' => 5, 'min_subtotal' => 40, 'is_active' => true]);
@@ -167,6 +185,21 @@ class ShopSeeder extends Seeder
 
         $this->seedReviews($products);
         $this->seedOrders($products);
+    }
+
+    public static function seedBanners(): void
+    {
+        $banners = [
+            ['Home of Cambodian football', 'Wear the Kouprey with pride', 'The new Cambodia national team jerseys are here. Home, away and third kits in every size.', 'Shop Cambodia', '/team/cambodia', 'images/banners/cambodia-team.png'],
+            ['Club collection', 'Your club. Your colours.', 'Shirts and supporter gear from Barcelona, Real Madrid, Liverpool and more.', 'Shop jerseys', '/category/jerseys', 'images/banners/barcelona.png'],
+            ['Cambodian Premier League', 'Back the local heroes', 'Official-style kits from Boeung Ket, Phnom Penh Crown, Visakha and Svay Rieng.', 'Shop local clubs', '/team/boeung-ket-fc', 'images/banners/boeung-ket.png'],
+        ];
+        foreach ($banners as $i => [$eyebrow, $title, $subtitle, $button, $link, $image]) {
+            Banner::create([
+                'eyebrow' => $eyebrow, 'title' => $title, 'subtitle' => $subtitle, 'button_text' => $button,
+                'link' => $link, 'image' => $image, 'theme' => 'dark', 'sort_order' => $i, 'is_active' => true,
+            ]);
+        }
     }
 
     private function seedReviews($products): void
@@ -214,7 +247,7 @@ class ShopSeeder extends Seeder
                 $subtotal += $p->price * $qty;
                 $lines[] = [
                     'product_id' => $p->id, 'product_name' => $p->name, 'product_image' => $p->image ?: $p->category->image,
-                    'size' => $p->sizes ? $p->sizes[array_rand($p->sizes)] : null,
+                    'size' => $p->variants->isNotEmpty() ? $p->variants->random()->size : null,
                     'price' => $p->price, 'quantity' => $qty, 'line_total' => $p->price * $qty,
                 ];
             }
