@@ -6,8 +6,7 @@ export default defineConfig({
     plugins: [
         laravel({
             input: [
-                'resources/css/Navbar.css',
-                'resources/css/body.css',
+                'resources/css/app.css',
                 'resources/js/app.js',
             ],
             refresh: true,
