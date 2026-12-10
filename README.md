@@ -24,6 +24,14 @@ A full football e-commerce store for Cambodia, built with **Laravel 12**, Blade,
 
 Requirements: PHP 8.2+, Composer, Node 18+.
 
+### One click (Windows)
+
+Double-click **`Start SpotShop.bat`**. The first run installs packages, creates the database with demo products and builds the styles (a few minutes); after that it starts in seconds. Your browser opens the shop automatically; close the black window to stop it. If port 8000 is busy it picks the next free one and shows the address in the window.
+
+Tip: right-click `Start SpotShop.bat` → **Send to → Desktop (create shortcut)** to start the shop from your desktop.
+
+### Manually
+
 ```powershell
 composer install
 npm install
