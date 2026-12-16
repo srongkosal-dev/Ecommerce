@@ -16,6 +16,8 @@ return [
         'contact_phone' => env('SHOP_PHONE', '+855 12 345 678'),
         'contact_email' => env('SHOP_EMAIL', 'hello@khmerspotshop.com'),
         'contact_address' => env('SHOP_ADDRESS', 'No. 88, Street 271, Toul Tompoung, Phnom Penh'),
+        // Pin for the map on the contact page: "latitude, longitude" copied from Google Maps.
+        'map_location' => env('SHOP_MAP_LOCATION', '11.5391717, 104.9100788'),
         'contact_hours' => env('SHOP_HOURS', 'Mon–Sun, 9:00–20:00'),
         'telegram' => '@khmerspotshop',
         'social_facebook' => 'https://www.facebook.com/',
@@ -51,6 +53,7 @@ return [
             'contact_phone' => ['Phone', 'text'],
             'contact_email' => ['Email', 'email'],
             'contact_address' => ['Store address', 'text'],
+            'map_location' => ['Map pin (right-click your shop in Google Maps and copy the numbers, e.g. 11.5391, 104.9100)', 'text'],
             'contact_hours' => ['Opening hours', 'text'],
             'telegram' => ['Telegram', 'text'],
             'social_facebook' => ['Facebook URL', 'url'],

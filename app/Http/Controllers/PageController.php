@@ -4,15 +4,26 @@ namespace App\Http\Controllers;
 
 use App\Models\ContactMessage;
 use App\Models\NewsletterSubscriber;
+use App\Models\Order;
+use App\Models\Product;
+use App\Models\Team;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class PageController extends Controller
 {
+    /** Cambodian sides featured on the About page. */
+    private const LOCAL_TEAMS = ['cambodia', 'phnom-penh-crown-fc', 'visakha-fc', 'boeung-ket-fc', 'pkr-svay-rieng'];
+
     public function about(): View
     {
-        return view('pages.about');
+        return view('pages.about', [
+            'productCount' => Product::active()->count(),
+            'teamCount' => Team::count(),
+            'localTeams' => Team::whereIn('slug', self::LOCAL_TEAMS)->orderBy('sort_order')->get(),
+            'paymentMethods' => Order::paymentMethods(),
+        ]);
     }
 
     public function help(): View
