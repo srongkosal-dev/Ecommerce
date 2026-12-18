@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Order;
 use App\Services\OrderPlacer;
+use App\Services\Payments\PaymentService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -33,16 +34,18 @@ class AccountController extends Controller
         return view('account.order', ['order' => $order->load('items.product')]);
     }
 
-    public function cancel(Request $request, Order $order, OrderPlacer $placer): RedirectResponse
+    public function cancel(Request $request, Order $order, OrderPlacer $placer, PaymentService $payments): RedirectResponse
     {
         abort_unless($order->user_id === $request->user()->id, 404);
 
-        if (! $order->isCancellable() || $order->status !== 'pending') {
-            return back()->with('error', 'This order can no longer be cancelled online. Please contact us.');
+        // Make sure the customer has not just paid before giving the stock away.
+        if ($order->awaitsOnlinePayment()) {
+            $payments->refreshOrder($order, force: true);
         }
 
-        $order->update(['status' => 'cancelled']);
-        $placer->restock($order->load('items'));
+        if (! $placer->cancel($order, fn (Order $o) => $o->isCancellableByCustomer())) {
+            return back()->with('error', 'This order can no longer be cancelled online. Please contact us.');
+        }
 
         return back()->with('success', 'Order '.$order->number.' has been cancelled.');
     }

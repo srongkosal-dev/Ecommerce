@@ -15,9 +15,11 @@
             <a class="admin-brand" href="{{ route('admin.dashboard') }}"><span class="wordmark-mark">KS</span> ADMIN</a>
             @php($unread = \App\Models\ContactMessage::where('is_read', false)->count())
             @php($pending = \App\Models\Order::where('status', 'pending')->count())
+            @php($toReview = \App\Models\Payment::where('status', 'review')->count())
             <nav aria-label="Admin">
                 <a href="{{ route('admin.dashboard') }}" @class(['is-active' => request()->routeIs('admin.dashboard')])>Dashboard</a>
                 <a href="{{ route('admin.orders.index') }}" @class(['is-active' => request()->routeIs('admin.orders.*')])>Orders @if ($pending)<b>{{ $pending }}</b>@endif</a>
+                <a href="{{ route('admin.payments.index') }}" @class(['is-active' => request()->routeIs('admin.payments.*')])>Payments @if ($toReview)<b>{{ $toReview }}</b>@endif</a>
                 <a href="{{ route('admin.products.index') }}" @class(['is-active' => request()->routeIs('admin.products.*')])>Products</a>
                 <a href="{{ route('admin.categories.index') }}" @class(['is-active' => request()->routeIs('admin.categories.*')])>Categories</a>
                 <a href="{{ route('admin.brands.index') }}" @class(['is-active' => request()->routeIs('admin.brands.*')])>Brands</a>

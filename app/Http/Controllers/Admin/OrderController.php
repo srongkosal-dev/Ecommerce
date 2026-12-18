@@ -31,7 +31,7 @@ class OrderController extends Controller
 
     public function show(Order $order): View
     {
-        return view('admin.orders.show', ['order' => $order->load('items.product', 'user')]);
+        return view('admin.orders.show', ['order' => $order->load('items.product', 'user', 'payments')]);
     }
 
     public function update(Request $request, Order $order, OrderPlacer $placer): RedirectResponse
@@ -45,12 +45,15 @@ class OrderController extends Controller
             return back()->with('error', 'Cancelled orders cannot be reopened. Ask the customer to order again.');
         }
 
-        $wasCancelled = $order->status === 'cancelled';
-        $order->update($data);
-
-        if (! $wasCancelled && $order->status === 'cancelled') {
-            $placer->restock($order->load('items'));
+        // Protects against saving an old page after the bank confirmed the payment.
+        if ($data['payment_status'] === 'unpaid' && $order->payments()->where('status', 'paid')->exists()) {
+            return back()->with('error', 'This order was paid by KHQR, so it cannot be set to unpaid. Use “Refunded” after you send the money back.');
         }
+
+        if ($data['status'] === 'cancelled') {
+            $placer->cancel($order, fn () => true);
+        }
+        $order->update($data);
 
         return back()->with('success', 'Order updated.');
     }

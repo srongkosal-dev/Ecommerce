@@ -25,6 +25,27 @@
                 </table>
                 <div class="admin-totals">@include('partials.order-totals')</div>
             </section>
+            @if ($order->payments->isNotEmpty())
+                <section class="admin-card">
+                    <h2>KHQR payments</h2>
+                    <div style="overflow-x: auto"><table class="data-table">
+                        <thead><tr><th>Created</th><th>Amount</th><th>Status</th><th>Paid by</th><th>Transaction</th><th></th></tr></thead>
+                        <tbody>
+                            @foreach ($order->payments as $payment)
+                                <tr>
+                                    <td>{{ $payment->created_at->format('M j, H:i') }}</td>
+                                    <td>{{ money($payment->amount) }}</td>
+                                    <td>@include('admin.payments._status')</td>
+                                    <td>{{ $payment->payer_account ?? '–' }}</td>
+                                    <td style="word-break: break-all"><small>{{ $payment->transaction_hash ?? '–' }}</small></td>
+                                    <td>@include('admin.payments._actions')</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table></div>
+                    <p class="muted" style="font-size:11px">Refunds: send the money back from your bank app, then set the payment status to Refunded.</p>
+                </section>
+            @endif
             @if ($order->notes)
                 <section class="admin-card"><h2>Customer notes</h2><p>{{ $order->notes }}</p></section>
             @endif

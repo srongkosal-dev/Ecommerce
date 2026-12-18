@@ -61,22 +61,30 @@ class CheckoutController extends Controller
             ]))->save();
         }
 
+        // Lets a guest view their own confirmation page.
+        $request->session()->push('orders.placed', $order->number);
+
+        // Online payments are confirmed by email once the money has arrived.
+        if ($order->awaitsOnlinePayment()) {
+            return redirect()->route('payment.show', $order);
+        }
+
         try {
             Mail::to($order->customer_email)->send(new OrderPlaced($order));
         } catch (\Throwable $e) {
             Log::warning('Order confirmation email failed', ['order' => $order->number, 'error' => $e->getMessage()]);
         }
 
-        // Lets a guest view their own confirmation page.
-        $request->session()->push('orders.placed', $order->number);
-
         return redirect()->route('checkout.success', $order);
     }
 
-    public function success(Request $request, Order $order): View
+    public function success(Request $request, Order $order): View|RedirectResponse
     {
-        $mine = $request->user() && $order->user_id === $request->user()->id;
-        abort_unless($mine || in_array($order->number, $request->session()->get('orders.placed', []), true), 404);
+        abort_unless($order->isVisibleTo($request), 404);
+
+        if ($order->awaitsOnlinePayment()) {
+            return redirect()->route('payment.show', $order);
+        }
 
         return view('checkout.success', ['order' => $order->load('items')]);
     }

@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
+use App\Services\Payments\PaymentService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Http\Request;
 
 class Order extends Model
 {
@@ -17,8 +19,9 @@ class Order extends Model
     ];
 
     public const PAYMENT_METHODS = [
+        'khqr' => 'KHQR, pay with any bank app',
         'cod' => 'Cash on delivery',
-        'aba' => 'ABA Pay / KHQR transfer',
+        'aba' => 'ABA bank transfer',
     ];
 
     public const PAYMENT_STATUSES = [
@@ -49,7 +52,7 @@ class Order extends Model
     {
         return array_filter(
             self::PAYMENT_METHODS,
-            fn ($key) => (bool) setting('payment_'.$key),
+            fn ($key) => setting('payment_'.$key) && ($key !== 'khqr' || app(PaymentService::class)->isReady()),
             ARRAY_FILTER_USE_KEY,
         ) ?: ['cod' => self::PAYMENT_METHODS['cod']];
     }
@@ -91,6 +94,25 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    /** Every KHQR code made for this order. */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    /** True while the customer still has to pay online before we pack the order. */
+    public function awaitsOnlinePayment(): bool
+    {
+        return $this->payment_method === 'khqr' && $this->payment_status === 'unpaid' && $this->status === 'pending';
+    }
+
+    /** The owner, or the guest who placed it in this browser. */
+    public function isVisibleTo(Request $request): bool
+    {
+        return ($request->user() && $this->user_id === $request->user()->id)
+            || in_array($this->number, $request->session()->get('orders.placed', []), true);
+    }
+
     public function statusStep(): int
     {
         return (int) array_search($this->status, ['pending', 'processing', 'shipped', 'delivered'], true);
@@ -121,6 +143,13 @@ class Order extends Model
     public function isCancellable(): bool
     {
         return in_array($this->status, ['pending', 'processing'], true);
+    }
+
+    /** Paid orders need a refund, so only staff can cancel those. */
+    public function isCancellableByCustomer(): bool
+    {
+        return $this->status === 'pending' && $this->payment_status === 'unpaid'
+            && $this->payments()->where('status', 'review')->doesntExist();
     }
 
     public static function shippingFor(string $zone, float $subtotalAfterDiscount): float

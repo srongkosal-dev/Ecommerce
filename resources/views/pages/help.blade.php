@@ -29,7 +29,7 @@
             <p>Unworn items with tags attached can be exchanged or returned within <strong>14 days</strong> of delivery. Size exchanges are free. Refunds are made to your original payment method, or by ABA transfer for cash on delivery orders, within 5 business days of receiving the item. Personalised items and opened hygiene products (socks, tape) cannot be returned.</p>
 
             <h2 id="payment">Payment</h2>
-            <p>We accept {{ collect(\App\Models\Order::paymentMethods())->map(fn ($m) => '<strong>'.e($m).'</strong>')->implode(' and ') }}. For transfers, use your order number as the payment reference. Orders paid by transfer ship once payment is confirmed.</p>
+            <p>We accept {{ collect(\App\Models\Order::paymentMethods())->map(fn ($m) => '<strong>'.e($m).'</strong>')->implode(' and ') }}. KHQR payments are confirmed automatically within seconds. For bank transfers, use your order number as the payment reference. Those orders ship once we confirm the money has arrived.</p>
 
             <h2 id="faq">Frequently asked questions</h2>
             <div class="faq">

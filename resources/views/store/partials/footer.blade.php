@@ -70,7 +70,8 @@
         <p>© {{ date('Y') }} {{ setting('store_name') }}. All rights reserved.</p>
         <div class="pay-badges" aria-label="Payment methods">
             @if (setting('payment_cod'))<span>Cash on delivery</span>@endif
-            @if (setting('payment_aba'))<span>ABA Pay</span><span>KHQR</span>@endif
+            @if (array_key_exists('khqr', \App\Models\Order::paymentMethods()))<span>KHQR</span>@endif
+            @if (setting('payment_aba'))<span>ABA Pay</span>@endif
         </div>
     </div>
 </footer>
