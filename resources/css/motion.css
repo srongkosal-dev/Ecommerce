@@ -1,0 +1,559 @@
+/*
+ * Motion for the storefront. One idea runs through it: the diagonal "replay
+ * wipe" from football broadcasts (hero, photo reveals, card and button hovers).
+ * All movement is inside the media query below, so visitors who ask their device
+ * for less motion get the plain, still version.
+ */
+@property --wipe {
+    syntax: "<percentage>";
+    inherits: true;
+    initial-value: 0%;
+}
+@property --rating {
+    syntax: "<number>";
+    inherits: true;
+    initial-value: 0;
+}
+
+/* ---------- Supporter scarves ---------- */
+.scarves {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    height: clamp(190px, 24vw, 280px);
+    overflow: clip;
+    view-timeline: --scarves block;
+}
+.scarf {
+    grid-area: 1 / 1;
+    justify-self: center;
+    width: 110%;
+    padding: 6px 0;
+    color: #fff;
+    background: var(--accent);
+    rotate: -3deg;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.16);
+}
+.scarf-blue {
+    background: var(--blue);
+    rotate: 3deg;
+}
+.scarf-track {
+    display: flex;
+    align-items: center;
+    gap: 0.6em;
+    width: max-content;
+    padding: 0.16em 0;
+    border-block: 2px solid rgba(255, 255, 255, 0.55);
+    font-family: var(--display);
+    font-weight: 800;
+    font-size: clamp(30px, 4.6vw, 60px);
+    line-height: 1;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+.scarf-track i {
+    width: 0.16em;
+    height: 0.7em;
+    background: rgba(255, 255, 255, 0.55);
+    transform: skewX(-14deg);
+}
+.scarf-blue .scarf-track {
+    translate: -18% 0;
+}
+
+/* ---------- Slideshow pause button ---------- */
+.hero-pause .icon:last-child,
+.is-stopped .hero-pause .icon:first-child {
+    display: none;
+}
+.is-stopped .hero-pause .icon:last-child {
+    display: block;
+}
+.is-stopped .hero-dots button.is-active span {
+    animation: none;
+    transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    /* ---------- Page changes ---------- */
+    @view-transition {
+        navigation: auto;
+    }
+    body:not(.is-locked) .site-header {
+        view-transition-name: site-header;
+    }
+    .gallery-track figure:first-child img:not(.is-placeholder) {
+        view-transition-name: product-photo;
+    }
+    ::view-transition-old(root) {
+        animation: page-out 0.16s ease-in both;
+    }
+    ::view-transition-new(root) {
+        animation: page-in 0.34s var(--ease) both;
+    }
+    ::view-transition-group(product-photo) {
+        animation-duration: 0.45s;
+        animation-timing-function: var(--ease);
+    }
+    @keyframes page-out {
+        to {
+            opacity: 0;
+        }
+    }
+    @keyframes page-in {
+        from {
+            opacity: 0;
+            translate: 0 14px;
+        }
+    }
+
+    /* ---------- Hero: replay wipe ---------- */
+    .hero-slide {
+        transition: none;
+    }
+    .hero-slide.is-active {
+        z-index: 1;
+    }
+    .hero-slide.is-leaving {
+        z-index: 0; /* keeps its text under the new slide */
+        opacity: 1;
+        visibility: visible;
+    }
+    .hero.is-wiping {
+        --edge: calc(132% - var(--wipe) * 1.5);
+        animation: hero-wipe 1s cubic-bezier(0.7, 0, 0.2, 1) both;
+    }
+    .hero.is-wiping.is-back {
+        --edge: calc(-18% + var(--wipe) * 1.5);
+    }
+    @keyframes hero-wipe {
+        from {
+            --wipe: 0%;
+        }
+        to {
+            --wipe: 100%;
+        }
+    }
+    .hero.is-wiping .hero-slide.is-active {
+        clip-path: polygon(
+            var(--edge) 0,
+            140% 0,
+            140% 100%,
+            calc(var(--edge) - 14%) 100%
+        );
+    }
+    .hero.is-back.is-wiping .hero-slide.is-active {
+        clip-path: polygon(
+            -40% 0,
+            var(--edge) 0,
+            calc(var(--edge) - 14%) 100%,
+            -40% 100%
+        );
+    }
+    /* The red and blue bars that lead the wipe. */
+    .hero.is-wiping .hero-slides::before,
+    .hero.is-wiping .hero-slides::after {
+        --from: calc(var(--edge) - 10%);
+        --to: var(--edge);
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: 2;
+        pointer-events: none;
+        background: var(--accent);
+        clip-path: polygon(
+            var(--from) 0,
+            var(--to) 0,
+            calc(var(--to) - 14%) 100%,
+            calc(var(--from) - 14%) 100%
+        );
+    }
+    .hero.is-wiping .hero-slides::after {
+        --from: calc(var(--edge) - 16%);
+        --to: calc(var(--edge) - 9.9%);
+        background: var(--blue);
+    }
+    .hero.is-back.is-wiping .hero-slides::before {
+        --from: var(--edge);
+        --to: calc(var(--edge) + 10%);
+    }
+    .hero.is-back.is-wiping .hero-slides::after {
+        --from: calc(var(--edge) + 9.9%);
+        --to: calc(var(--edge) + 16%);
+    }
+
+    /* The headline rises word by word (motion.js splits the words). */
+    .hero {
+        --text-delay: 0.1s;
+    }
+    .hero.has-moved {
+        --text-delay: 0.5s;
+    }
+    .hero-slide.is-active .hero-content > * {
+        animation-delay: var(--text-delay);
+    }
+    .hero-slide.is-active .hero-content > *:nth-child(3) {
+        animation-delay: calc(var(--text-delay) + 0.3s);
+    }
+    .hero-slide.is-active .hero-content > *:nth-child(4) {
+        animation-delay: calc(var(--text-delay) + 0.42s);
+    }
+    .hero-slide.is-active .hero-content > .is-split:not(p) {
+        animation: none;
+    }
+    .is-split .word {
+        display: inline-block;
+        overflow: clip;
+        overflow-clip-margin: 0.04em;
+        vertical-align: top;
+    }
+    .is-split .word > span {
+        display: inline-block;
+    }
+    .hero-slide.is-active .word > span {
+        animation: word-up 0.75s var(--ease) both;
+        animation-delay: calc(var(--text-delay) + var(--i) * 70ms);
+    }
+    @keyframes word-up {
+        from {
+            transform: translateY(110%) skewX(-10deg);
+        }
+    }
+
+    /* ---------- Delivery strip: each icon does its job once ---------- */
+    .usp-strip p .icon {
+        animation: pop 0.8s 0.5s var(--ease) both;
+    }
+    .usp-strip p:nth-child(1) .icon {
+        animation-name: truck-in;
+        animation-duration: 1.1s;
+    }
+    .usp-strip p:nth-child(2) .icon {
+        animation-name: cash-flip;
+        animation-delay: 0.75s;
+    }
+    .usp-strip p:nth-child(3) .icon {
+        animation-name: turn-once;
+        animation-delay: 1s;
+    }
+    .usp-strip p:nth-child(4) .icon {
+        animation-delay: 1.25s;
+    }
+    @keyframes truck-in {
+        from {
+            transform: translateX(-60px);
+            opacity: 0;
+        }
+        70% {
+            transform: translateX(4px);
+        }
+    }
+    @keyframes cash-flip {
+        from {
+            transform: rotateY(180deg);
+        }
+    }
+    @keyframes turn-once {
+        from {
+            transform: rotate(-360deg);
+        }
+    }
+
+    /* ---------- Reveals on scroll (motion.js adds the classes) ---------- */
+    .reveal:not(.is-in) {
+        opacity: 0;
+    }
+    .reveal.is-in {
+        animation: card-in 0.6s var(--ease) both;
+        animation-delay: calc(var(--i, 0) * 70ms);
+    }
+    @keyframes card-in {
+        from {
+            opacity: 0;
+            transform: translateY(32px);
+        }
+    }
+    .section-head.reveal.is-in {
+        animation: none;
+    }
+    .section-head.reveal.is-in h2 {
+        animation: heading-wipe 0.7s var(--ease) both;
+    }
+    .section-head.reveal.is-in p,
+    .section-head.reveal.is-in > :not(:first-child) {
+        animation: card-in 0.6s 0.15s var(--ease) both;
+    }
+    @keyframes heading-wipe {
+        from {
+            clip-path: polygon(0 -10%, 0 -10%, -20% 110%, -20% 110%);
+            transform: translateX(-24px);
+        }
+        to {
+            clip-path: polygon(-2% -10%, 120% -10%, 102% 110%, -2% 110%);
+        }
+    }
+    .category-tile.reveal.is-in {
+        animation-name: show;
+    }
+    .category-tile.reveal.is-in .tile-img,
+    .promo.reveal.is-in {
+        animation: photo-wipe 0.8s var(--ease) both;
+        animation-delay: calc(var(--i, 0) * 80ms);
+    }
+    .promo.reveal.is-in img {
+        animation: photo-settle 1.2s var(--ease) both;
+    }
+    @keyframes show {
+        from {
+            opacity: 0;
+        }
+    }
+    @keyframes photo-wipe {
+        from {
+            clip-path: polygon(0 0, 0 0, -30% 100%, -30% 100%);
+        }
+        to {
+            clip-path: polygon(0 0, 130% 0, 100% 100%, 0 100%);
+        }
+    }
+    @keyframes photo-settle {
+        from {
+            scale: 1.25;
+        }
+    }
+    .team-tile.reveal.is-in,
+    .team-grid.is-switching .team-tile {
+        animation: crest-in 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+        animation-delay: calc(var(--i, 0) * 45ms);
+    }
+    @keyframes crest-in {
+        from {
+            opacity: 0;
+            transform: scale(0.7);
+        }
+    }
+    .quote-card.reveal.is-in .stars {
+        animation: fill-stars 1s 0.35s ease-out both;
+    }
+    @keyframes fill-stars {
+        from {
+            --rating: 0;
+        }
+    }
+
+    /* ---------- Tied to scrolling, so nothing moves on its own ---------- */
+    @supports (animation-timeline: view()) {
+        .hero-slide img {
+            animation: hero-sink linear both;
+            animation-timeline: scroll(root);
+            animation-range: 0 100vh;
+        }
+        .scarf-track {
+            animation: scarf-left linear both;
+            animation-timeline: --scarves;
+        }
+        .scarf-blue .scarf-track {
+            animation-name: scarf-right;
+        }
+    }
+    @keyframes hero-sink {
+        to {
+            translate: 0 14%;
+        }
+    }
+    @keyframes scarf-left {
+        to {
+            translate: -26% 0;
+        }
+    }
+    @keyframes scarf-right {
+        from {
+            translate: -34% 0;
+        }
+        to {
+            translate: -8% 0;
+        }
+    }
+
+    /* ---------- Bag, hearts and sizes ---------- */
+    .drawer.is-entering .drawer-line,
+    .drawer.is-entering .mobile-nav > :not(form) {
+        animation: line-in 0.45s var(--ease) backwards;
+        animation-delay: calc(0.12s + var(--i, 0) * 50ms);
+    }
+    .drawer-left {
+        --from-x: -28px;
+    }
+    @keyframes line-in {
+        from {
+            opacity: 0;
+            transform: translateX(var(--from-x, 36px));
+        }
+    }
+    .flying-photo {
+        position: fixed;
+        z-index: 200;
+        pointer-events: none;
+    }
+    .flying-photo img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        box-shadow: var(--shadow-lg);
+    }
+    .wish-button,
+    .wish-big {
+        position: relative;
+    }
+    .is-burst .icon {
+        animation: heart-kick 0.45s cubic-bezier(0.3, 1.7, 0.5, 1);
+    }
+    .is-burst::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: 5px;
+        height: 5px;
+        margin: -2.5px;
+        border-radius: 50%;
+        color: var(--accent);
+        animation: heart-sparks 0.55s ease-out both;
+    }
+    @keyframes heart-kick {
+        from {
+            transform: scale(0.4);
+        }
+    }
+    @keyframes heart-sparks {
+        from {
+            box-shadow:
+                0 0,
+                0 0,
+                0 0,
+                0 0,
+                0 0,
+                0 0;
+        }
+        to {
+            opacity: 0;
+            box-shadow:
+                0 -26px,
+                23px -13px,
+                23px 13px,
+                0 26px,
+                -23px 13px,
+                -23px -13px;
+        }
+    }
+    .size-picker.has-error {
+        animation: shake 0.4s;
+    }
+    @keyframes shake {
+        20%,
+        60% {
+            transform: translateX(-7px);
+        }
+        40%,
+        80% {
+            transform: translateX(7px);
+        }
+    }
+    .size-option input:checked + span {
+        animation: size-set 0.3s cubic-bezier(0.3, 1.7, 0.5, 1);
+    }
+    @keyframes size-set {
+        from {
+            transform: scale(0.88);
+        }
+    }
+
+    /* ---------- Order confirmed ---------- */
+    .ribbon {
+        position: fixed;
+        top: -40px;
+        z-index: 140;
+        width: 9px;
+        height: 26px;
+        pointer-events: none;
+    }
+}
+
+/* ---------- Hover, only for a real mouse ---------- */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .btn,
+    .brand-strip a {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+    }
+    .btn::before,
+    .brand-strip a::before {
+        content: "";
+        position: absolute;
+        inset: -2px -24%;
+        z-index: -1;
+        background: var(--sweep, var(--ink));
+        transform: translateX(-105%) skewX(-14deg);
+        transition: transform 0.4s var(--ease);
+    }
+    .btn:hover:not(:disabled)::before,
+    .brand-strip a:hover::before {
+        transform: skewX(-14deg);
+    }
+    .btn-primary,
+    .btn-white,
+    .btn-ghost-white {
+        --sweep: var(--accent);
+    }
+    .btn-white:hover,
+    .btn-ghost-white:hover,
+    .btn-outline:hover:not(:disabled),
+    .brand-strip a:hover {
+        color: #fff;
+    }
+    .brand-strip a {
+        transition: color 0.25s;
+    }
+
+    .card-image-hover {
+        opacity: 1;
+        clip-path: polygon(0 0, 0 0, -30% 100%, -30% 100%);
+        transition: clip-path 0.5s var(--ease);
+    }
+    .product-card:hover .card-image-hover {
+        clip-path: polygon(0 0, 130% 0, 100% 100%, 0 100%);
+    }
+    .category-tile .icon,
+    .mega-card .icon {
+        transition: transform 0.3s var(--ease);
+    }
+    .category-tile:hover .icon,
+    .mega-card:hover .icon {
+        transform: translateX(6px);
+    }
+    .team-tile img {
+        transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+    }
+    .team-tile:hover img {
+        transform: scale(1.18) rotate(-6deg);
+    }
+    .has-mega:hover .mega-col,
+    .has-mega:hover .mega-card {
+        animation: mega-in 0.4s var(--ease) backwards;
+    }
+    .has-mega:hover .mega-col:nth-child(2) {
+        animation-delay: 0.05s;
+    }
+    .has-mega:hover .mega-card {
+        animation-delay: 0.1s;
+    }
+    @keyframes mega-in {
+        from {
+            opacity: 0;
+            transform: translateX(-16px);
+        }
+    }
+}

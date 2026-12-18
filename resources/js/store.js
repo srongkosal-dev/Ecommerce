@@ -1,4 +1,5 @@
 import "./bootstrap";
+import { collapse, flyToBag, motionOff, numberItems, replay } from "./motion";
 
 const csrf = document.querySelector('meta[name="csrf-token"]')?.content;
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -123,6 +124,9 @@ function showDrawer(drawer) {
     openDrawer = drawer;
     drawer.classList.add("is-open");
     drawer.setAttribute("aria-hidden", "false");
+    numberItems(drawer, ".drawer-line");
+    numberItems(drawer, ".mobile-nav > :not(form)");
+    replay(drawer, "is-entering", 1200);
     if (backdrop) backdrop.hidden = false;
     document.body.classList.add("is-locked");
     setTimeout(() => $("[data-drawer-close], button, a", drawer)?.focus(), 50);
@@ -172,7 +176,19 @@ function setCartCount(count) {
 }
 function renderDrawer(data) {
     if (!data) return;
-    if (cartBody && data.drawer !== undefined) cartBody.innerHTML = data.drawer;
+    if (cartBody && data.drawer !== undefined) {
+        const before = $(".progress span", cartBody)?.style.width || "0%";
+        cartBody.innerHTML = data.drawer;
+        numberItems(cartBody, ".drawer-line");
+        // Let the free-delivery bar grow from where it was.
+        const bar = $(".progress span", cartBody);
+        if (bar) {
+            const after = bar.style.width;
+            bar.style.width = before;
+            void bar.offsetWidth;
+            bar.style.width = after;
+        }
+    }
     if (data.count !== undefined) setCartCount(data.count);
 }
 async function loadDrawer() {
@@ -213,10 +229,10 @@ cartBody?.addEventListener("click", async (e) => {
                 }),
             );
         } else {
-            remove.closest("li")?.style.setProperty("opacity", "0.4");
-            const data = await request(remove.dataset.url, {
-                method: "DELETE",
-            });
+            const [data] = await Promise.all([
+                request(remove.dataset.url, { method: "DELETE" }),
+                collapse(remove.closest("li")),
+            ]);
             renderDrawer(data);
             showToast(data?.message);
         }
@@ -227,6 +243,16 @@ cartBody?.addEventListener("click", async (e) => {
 });
 
 /* ---------- Add to bag ---------- */
+// The photo that belongs to this form: the card's, or the one open in the gallery.
+function photoFor(form) {
+    const card = form.closest(".card-media");
+    if (card) return $(".card-image img", card);
+    const track = $(".gallery-track");
+    if (!track) return null;
+    const open = Math.round(track.scrollLeft / track.clientWidth) || 0;
+    return $$("figure img", track)[open];
+}
+
 document.addEventListener("submit", async (e) => {
     const form = e.target.closest("[data-add-to-cart]");
     if (!form) return;
@@ -236,7 +262,7 @@ document.addEventListener("submit", async (e) => {
     const picker = $("[data-size-picker]", form);
     if (picker && !$("input:checked", picker)) {
         e.preventDefault();
-        picker.classList.add("has-error");
+        replay(picker, "has-error");
         $("[data-size-error]", form).hidden = false;
         picker.scrollIntoView({ behavior: "smooth", block: "center" });
         showToast("Please choose a size.", true);
@@ -254,11 +280,12 @@ document.addEventListener("submit", async (e) => {
             body: new FormData(form, submitter),
         });
         if (!data) return;
-        renderDrawer(data);
         if (onCartPage) {
             window.location.reload();
             return;
         }
+        await flyToBag(photoFor(form));
+        renderDrawer(data);
         if (cartDrawer) showDrawer(cartDrawer);
         else showToast(data.message);
     } catch (error) {
@@ -282,6 +309,7 @@ document.addEventListener("submit", async (e) => {
         });
         if (!data) return;
         button.setAttribute("aria-pressed", String(data.saved));
+        if (data.saved) replay(button, "is-burst", 600);
         const label = button.getAttribute("aria-label") || "";
         if (label)
             button.setAttribute(
@@ -433,15 +461,31 @@ $$("[data-hero]").forEach((hero) => {
     if (slides.length < 2) return;
     const delay = 6000;
     hero.style.setProperty("--hero-delay", `${delay}ms`);
+    const pause = $("[data-hero-pause]", hero);
+    let stopped = motionOff(); // less motion: slides only change when asked
     let index = 0;
     let timer;
-    const go = (i) => {
-        slides[index].classList.remove("is-active");
+    let wipeTimer;
+    const go = (i, back = false) => {
+        const next = (i + slides.length) % slides.length;
         dots[index]?.classList.remove("is-active");
-        slides[index].setAttribute("aria-hidden", "true");
-        index = (i + slides.length) % slides.length;
-        slides[index].classList.add("is-active");
-        slides[index].setAttribute("aria-hidden", "false");
+        if (next !== index) {
+            slides.forEach((s) => s.classList.remove("is-leaving"));
+            slides[index].classList.remove("is-active");
+            slides[index].classList.add("is-leaving");
+            slides[index].setAttribute("aria-hidden", "true");
+            index = next;
+            slides[index].classList.add("is-active");
+            slides[index].setAttribute("aria-hidden", "false");
+            hero.classList.add("has-moved");
+            hero.classList.toggle("is-back", back);
+            replay(hero, "is-wiping");
+            clearTimeout(wipeTimer);
+            wipeTimer = setTimeout(() => {
+                hero.classList.remove("is-wiping");
+                slides.forEach((s) => s.classList.remove("is-leaving"));
+            }, 1050);
+        }
         const dot = dots[index];
         if (dot) {
             dot.classList.remove("is-active");
@@ -452,11 +496,28 @@ $$("[data-hero]").forEach((hero) => {
     };
     const restart = () => {
         clearTimeout(timer);
-        if (!hero.classList.contains("is-paused"))
+        if (!stopped && !hero.classList.contains("is-paused"))
             timer = setTimeout(() => go(index + 1), delay);
     };
-    dots.forEach((dot, i) => dot.addEventListener("click", () => go(i)));
-    $("[data-hero-prev]", hero)?.addEventListener("click", () => go(index - 1));
+    const showPause = () => {
+        hero.classList.toggle("is-stopped", stopped);
+        pause?.setAttribute(
+            "aria-label",
+            stopped ? "Play slideshow" : "Pause slideshow",
+        );
+    };
+    pause?.addEventListener("click", () => {
+        stopped = !stopped;
+        showPause();
+        restart();
+    });
+    showPause();
+    dots.forEach((dot, i) =>
+        dot.addEventListener("click", () => go(i, i < index)),
+    );
+    $("[data-hero-prev]", hero)?.addEventListener("click", () =>
+        go(index - 1, true),
+    );
     $("[data-hero-next]", hero)?.addEventListener("click", () => go(index + 1));
     hero.addEventListener("mouseenter", () => {
         hero.classList.add("is-paused");
@@ -475,7 +536,7 @@ $$("[data-hero]").forEach((hero) => {
     hero.addEventListener("touchend", (e) => {
         if (startX === null) return;
         const dx = e.changedTouches[0].clientX - startX;
-        if (Math.abs(dx) > 50) go(index + (dx < 0 ? 1 : -1));
+        if (Math.abs(dx) > 50) go(index + (dx < 0 ? 1 : -1), dx > 0);
         startX = null;
     });
     restart();
@@ -488,7 +549,11 @@ $$("[data-tabs]").forEach((tabs) => {
         btn.addEventListener("click", () => {
             buttons.forEach((b) => {
                 b.setAttribute("aria-selected", String(b === btn));
-                $(`#${b.getAttribute("aria-controls")}`).hidden = b !== btn;
+                const panel = $(`#${b.getAttribute("aria-controls")}`);
+                panel.hidden = b !== btn;
+                if (b !== btn) return;
+                numberItems(panel, ".team-tile");
+                replay(panel, "is-switching", 1200);
             });
         }),
     );

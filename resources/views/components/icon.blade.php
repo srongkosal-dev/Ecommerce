@@ -16,6 +16,8 @@ $paths = [
     'shield' => '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/>',
     'cash' => '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="3"/>',
     'check' => '<path d="m5 12 5 5 9-10"/>',
+    'pause' => '<path d="M8 5v14M16 5v14"/>',
+    'play' => '<path d="M7 4v16l13-8z"/>',
     'plus' => '<path d="M12 5v14M5 12h14"/>',
     'minus' => '<path d="M5 12h14"/>',
     'trash' => '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',

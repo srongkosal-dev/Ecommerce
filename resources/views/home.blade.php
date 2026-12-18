@@ -36,6 +36,7 @@
                             @endforeach
                         </div>
                         <div class="hero-arrows">
+                            <button type="button" class="hero-pause" data-hero-pause aria-label="Pause slideshow"><x-icon name="pause" :size="18" /><x-icon name="play" :size="18" /></button>
                             <button type="button" data-hero-prev aria-label="Previous slide"><x-icon name="chevron-left" /></button>
                             <button type="button" data-hero-next aria-label="Next slide"><x-icon name="chevron-right" /></button>
                         </div>
@@ -156,6 +157,21 @@
                 </div>
             </div>
         </section>
+    @endif
+
+    {{-- Supporter scarves: decoration that slides as the page scrolls --}}
+    @if ($nationalTeams->isNotEmpty() && $clubTeams->isNotEmpty())
+        <div class="scarves" aria-hidden="true">
+            @foreach (['scarf-blue' => $nationalTeams, 'scarf-red' => $clubTeams] as $class => $teams)
+                <div class="scarf {{ $class }}">
+                    <div class="scarf-track">
+                        @for ($i = 0, $repeat = max(2, (int) ceil(24 / $teams->count())); $i < $repeat; $i++)
+                            @foreach ($teams as $team)<span>{{ $team->name }}</span><i></i>@endforeach
+                        @endfor
+                    </div>
+                </div>
+            @endforeach
+        </div>
     @endif
 
     {{-- Teams --}}

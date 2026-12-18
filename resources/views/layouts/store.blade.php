@@ -11,7 +11,7 @@
     @hasSection('og_image')<meta property="og:image" content="@yield('og_image')">@endif
     <title>@hasSection('title')@yield('title') | @endif{{ setting('store_name') }}</title>
     <link rel="icon" href="{{ asset('favicon.ico') }}">
-    @vite(['resources/css/store.css', 'resources/js/store.js'])
+    @vite(['resources/css/store.css', 'resources/css/motion.css', 'resources/js/store.js'])
     @stack('head')
 </head>
 <body class="@yield('body_class')">
