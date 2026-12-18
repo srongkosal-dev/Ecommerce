@@ -49,11 +49,7 @@
         </div>
 
         <div style="display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 32px 0 72px">
-            @auth
-                <a class="btn btn-primary" href="{{ route('account.order', $order) }}">Track this order</a>
-            @else
-                <a class="btn btn-primary" href="{{ route('register') }}">Create an account to track orders</a>
-            @endauth
+            <a class="btn btn-primary" href="{{ route('account.order', $order) }}">Track this order</a>
             <a class="btn btn-outline" href="{{ route('shop') }}">Continue shopping</a>
         </div>
     </div>

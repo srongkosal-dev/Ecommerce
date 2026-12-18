@@ -37,10 +37,6 @@ $qualifiesFree = $freeOver > 0 && ($totals['subtotal'] - $totals['discount']) >=
 
             <section class="panel">
                 <h2><b>1</b> Contact</h2>
-                @guest
-                <p class="panel-note">Already have an account? <a class="text-link" href="{{ route('login') }}">Sign
-                        in</a> for faster checkout and order tracking.</p>
-                @endguest
                 <div class="form-grid">
                     <label @class(['field span-2', 'has-error'=> $errors->has('name')])><span>Full name</span>
                         <input name="name" required maxlength="120" autocomplete="name"

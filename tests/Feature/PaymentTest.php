@@ -34,6 +34,9 @@ class PaymentTest extends TestCase
 
     private function placeOrder(string $method = 'khqr'): Order
     {
+        if (! auth()->check()) {
+            $this->actingAs(User::factory()->create());
+        }
         $ball = Product::where('slug', 'pro-match-football')->firstOrFail();
         $this->post('/cart', ['product_id' => $ball->id, 'quantity' => 1])->assertSessionHas('success');
         $this->post('/checkout', [
@@ -124,8 +127,12 @@ class PaymentTest extends TestCase
     public function test_other_visitors_cannot_see_or_pay_an_order(): void
     {
         $order = $this->placeOrder();
-        $this->flushSession();
+        auth()->logout();
 
+        $this->get(route('payment.show', $order))->assertRedirect('/login');
+        $this->getJson(route('payment.status', $order))->assertUnauthorized();
+
+        $this->actingAs(User::factory()->create());
         $this->get(route('payment.show', $order))->assertNotFound();
         $this->getJson(route('payment.status', $order))->assertNotFound();
         $this->post(route('payment.simulate', $order))->assertNotFound();
@@ -298,6 +305,7 @@ class PaymentTest extends TestCase
         $this->get(route('payment.show', $order));
         $payment = $order->payments()->first();
 
+        auth()->logout();
         $this->get('/admin/payments')->assertRedirect('/login');
         $this->actingAs(User::factory()->create())->get('/admin/payments')->assertForbidden();
 

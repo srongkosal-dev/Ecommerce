@@ -106,7 +106,7 @@
                         <div><dt>Delivery</dt><dd>{{ $totals['shipping'] > 0 ? 'from '.money(collect(\App\Models\Order::shippingZones())->min('fee')) : 'Free' }}</dd></div>
                         <div class="is-total"><dt>Estimated total</dt><dd>{{ money($totals['subtotal'] - $totals['discount'] + ($totals['shipping'] > 0 ? collect(\App\Models\Order::shippingZones())->min('fee') : 0)) }}</dd></div>
                     </dl>
-                    <a class="btn btn-primary btn-lg btn-block" href="{{ route('checkout') }}">Checkout <x-icon name="arrow-right" :size="18" /></a>
+                    <a class="btn btn-primary btn-lg btn-block" href="{{ route('checkout') }}">{{ auth()->check() ? 'Checkout' : 'Sign in to buy' }} <x-icon name="arrow-right" :size="18" /></a>
                     <div class="trust-row">
                         <span><x-icon name="shield" :size="16" /> Secure checkout</span>
                         <span><x-icon name="cash" :size="16" /> Cash on delivery</span>

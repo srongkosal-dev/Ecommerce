@@ -70,7 +70,7 @@ class ShopTest extends TestCase
 
         // Asking for 3 of a size with 1 left puts only 1 in the bag.
         $this->postJson('/cart', ['product_id' => $jersey->id, 'variant_id' => $small->id, 'quantity' => 3])->assertOk()->assertJson(['count' => 1]);
-        $this->post('/checkout', $this->checkoutData())->assertRedirect();
+        $this->actingAs(User::factory()->create())->post('/checkout', $this->checkoutData())->assertRedirect();
 
         $this->assertSame(0, $small->fresh()->stock);
         $this->assertSame($totalBefore - 1, $jersey->fresh()->stock);
@@ -113,14 +113,16 @@ class ShopTest extends TestCase
         $this->get('/')->assertSee('Spot Shop KH');
         $ball = Product::where('slug', 'pro-match-football')->first();
         $this->post('/cart', ['product_id' => $ball->id, 'quantity' => 3]);
+        $this->actingAs(User::factory()->create());
         $this->get('/checkout')->assertOk()->assertSee('$3.50')->assertDontSee('ABA bank transfer');
         $this->post('/checkout', $this->checkoutData(['payment_method' => 'aba']))->assertSessionHasErrors('payment_method');
         $this->post('/checkout', $this->checkoutData())->assertRedirect();
         $this->assertSame('3.50', Order::latest('id')->first()->shipping);
     }
 
-    public function test_guest_can_checkout_with_coupon_and_stock_is_reserved(): void
+    public function test_customer_can_checkout_with_coupon_and_stock_is_reserved(): void
     {
+        $this->actingAs(User::factory()->create());
         $ball = Product::where('slug', 'pro-match-football')->first(); // $34.99, no sizes
         $stockBefore = $ball->stock;
 
@@ -145,6 +147,7 @@ class ShopTest extends TestCase
 
     public function test_free_shipping_over_threshold(): void
     {
+        $this->actingAs(User::factory()->create());
         $boots = Product::where('slug', 'speed-pro-fg-boot')->first(); // $99
         $size = $boots->variants()->where('stock', '>', 0)->first();
         $this->post('/cart', ['product_id' => $boots->id, 'variant_id' => $size->id])->assertSessionHas('success');
@@ -161,13 +164,44 @@ class ShopTest extends TestCase
         $this->assertSame(0, $tape->stock);
 
         $this->postJson('/cart', ['product_id' => $tape->id])->assertStatus(422);
-        $this->get('/checkout')->assertRedirect('/cart');
+        $this->actingAs(User::factory()->create())->get('/checkout')->assertRedirect('/cart');
     }
 
     public function test_other_people_cannot_see_an_order_confirmation(): void
     {
         $order = Order::first();
-        $this->get(route('checkout.success', $order))->assertNotFound();
+        $this->get(route('checkout.success', $order))->assertRedirect('/login');
+        $this->actingAs(User::factory()->create())->get(route('checkout.success', $order))->assertNotFound();
+    }
+
+    public function test_visitors_must_sign_in_to_buy_and_keep_their_bag(): void
+    {
+        $ball = Product::where('slug', 'pro-match-football')->first();
+        $orders = Order::count();
+        $stock = $ball->stock;
+
+        // Anyone can fill a bag, but not order.
+        $this->postJson('/cart', ['product_id' => $ball->id])->assertOk()->assertJson(['count' => 1]);
+        $this->get('/cart')->assertSee('Sign in to buy');
+        $this->post('/checkout', $this->checkoutData())->assertRedirect('/login');
+        $this->assertSame([$orders, $stock], [Order::count(), $ball->fresh()->stock]);
+
+        $this->post('/cart', ['product_id' => $ball->id, 'buy_now' => 1])->assertRedirect('/checkout');
+        $this->get('/checkout')->assertRedirect('/login');
+        $this->get('/login')->assertSee('Sign in to buy');
+        $this->get('/register')->assertSee('Your bag is saved');
+
+        // Signing up goes straight back to checkout with the same bag.
+        $this->post('/register', [
+            'name' => 'Sokha Chan', 'email' => 'sokha@example.com',
+            'password' => 'goal12345', 'password_confirmation' => 'goal12345',
+        ])->assertRedirect('/checkout');
+        $this->get('/checkout')->assertOk()->assertSee('Pro Match Football');
+        $this->post('/checkout', $this->checkoutData())->assertSessionHasNoErrors();
+
+        $order = Order::latest('id')->first();
+        $this->assertSame($orders + 1, Order::count());
+        $this->assertSame(User::where('email', 'sokha@example.com')->value('id'), $order->user_id);
     }
 
     public function test_customer_account_wishlist_review_and_cancel(): void

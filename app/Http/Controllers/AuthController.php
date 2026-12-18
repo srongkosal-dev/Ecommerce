@@ -13,7 +13,7 @@ class AuthController extends Controller
 {
     public function showLogin(): View
     {
-        return view('auth.login');
+        return view('auth.login', ['buying' => $this->isBuying()]);
     }
 
     public function login(Request $request): RedirectResponse
@@ -35,7 +35,7 @@ class AuthController extends Controller
 
     public function showRegister(): View
     {
-        return view('auth.register');
+        return view('auth.register', ['buying' => $this->isBuying()]);
     }
 
     public function register(Request $request): RedirectResponse
@@ -52,6 +52,12 @@ class AuthController extends Controller
         $request->session()->regenerate();
 
         return redirect()->intended(route('account.index'))->with('success', 'Welcome to the Goal Club, '.$user->name.'!');
+    }
+
+    /** True when checkout sent the visitor here, so the page can say why. */
+    private function isBuying(): bool
+    {
+        return parse_url((string) session('url.intended'), PHP_URL_PATH) === route('checkout', absolute: false);
     }
 
     public function logout(Request $request): RedirectResponse

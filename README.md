@@ -14,6 +14,7 @@ A full football e-commerce store for Cambodia, built with **Laravel 12**, Blade,
 - Slide-out bag drawer: change quantities, remove items and see the free-delivery progress without leaving the page
 - Bag page with discount codes; secure checkout with delivery zones and payment methods; order confirmation with progress tracker and email
 - **KHQR online payment**: a QR code for the exact amount that any Cambodian bank app can pay; the order is confirmed automatically
+- Customers must sign in or create an account to buy; browsing and filling the bag are open to everyone
 - Customer accounts: order history and tracking, cancel orders, wishlist, profile and password
 - Help & FAQ, size guide, contact form, newsletter sign-up
 

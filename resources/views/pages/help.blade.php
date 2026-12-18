@@ -34,7 +34,8 @@
             <h2 id="faq">Frequently asked questions</h2>
             <div class="faq">
                 @foreach ([
-                    ['How do I track my order?', 'Sign in and open My account to see the live status of every order. Guests receive updates by email.'],
+                    ['How do I track my order?', 'Sign in and open My account to see the live status of every order.'],
+                    ['Do I need an account to buy?', 'Yes. You can look around and fill your bag without one, but you need to sign in or create a free account to place an order.'],
                     ['Can I change or cancel my order?', 'Pending and processing orders can be cancelled from your account. Once an order has shipped, contact us and we will do our best to help.'],
                     ['Are your products authentic?', 'Yes. Branded products come from authorised distributors, and our Khmer Spot range is designed in Phnom Penh.'],
                     ['How do I find my size?', 'See our size guide. If you are between sizes, we recommend sizing up for jerseys and boots.'],
