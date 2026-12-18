@@ -16,7 +16,9 @@ function showToast(message, isError = false) {
 
 /* ---------- Flash messages ---------- */
 document.querySelectorAll("[data-flash]").forEach((flash) => {
-    flash.querySelector("[data-flash-close]")?.addEventListener("click", () => flash.remove());
+    flash
+        .querySelector("[data-flash-close]")
+        ?.addEventListener("click", () => flash.remove());
     if (flash.classList.contains("flash-success")) {
         window.setTimeout(() => flash.remove(), 6000);
     }
@@ -27,7 +29,9 @@ const dropdowns = Array.from(document.querySelectorAll("[data-dropdown]"));
 function closeDropdowns(except) {
     dropdowns.forEach((dropdown) => {
         if (dropdown === except) return;
-        dropdown.querySelector("[data-dropdown-toggle]")?.setAttribute("aria-expanded", "false");
+        dropdown
+            .querySelector("[data-dropdown-toggle]")
+            ?.setAttribute("aria-expanded", "false");
         const menu = dropdown.querySelector("[data-dropdown-menu]");
         if (menu) menu.hidden = true;
     });
@@ -56,7 +60,10 @@ function setCartCount(count) {
         badge.hidden = count === 0;
     });
     document.querySelectorAll("[data-cart-link]").forEach((link) => {
-        link.setAttribute("aria-label", `Shopping bag, ${count} ${count === 1 ? "item" : "items"}`);
+        link.setAttribute(
+            "aria-label",
+            `Shopping bag, ${count} ${count === 1 ? "item" : "items"}`,
+        );
     });
 }
 
@@ -64,7 +71,11 @@ async function postForm(form, submitter) {
     const body = new FormData(form, submitter);
     const response = await fetch(form.action, {
         method: "POST",
-        headers: { Accept: "application/json", "X-CSRF-TOKEN": csrf, "X-Requested-With": "XMLHttpRequest" },
+        headers: {
+            Accept: "application/json",
+            "X-CSRF-TOKEN": csrf,
+            "X-Requested-With": "XMLHttpRequest",
+        },
         body,
     });
     if (response.status === 401) {
@@ -73,8 +84,14 @@ async function postForm(form, submitter) {
     }
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
-        const firstError = data.errors ? Object.values(data.errors)[0]?.[0] : null;
-        throw new Error(firstError || data.message || "Something went wrong. Please try again.");
+        const firstError = data.errors
+            ? Object.values(data.errors)[0]?.[0]
+            : null;
+        throw new Error(
+            firstError ||
+                data.message ||
+                "Something went wrong. Please try again.",
+        );
     }
     return data;
 }
@@ -116,13 +133,22 @@ document.addEventListener("submit", async (event) => {
     try {
         const data = await postForm(form);
         if (!data) return;
-        const name = button.getAttribute("aria-label").replace(/^(Add|Remove) /, "").replace(/ (to|from) wishlist$/, "");
+        const name = button
+            .getAttribute("aria-label")
+            .replace(/^(Add|Remove) /, "")
+            .replace(/ (to|from) wishlist$/, "");
         button.setAttribute("aria-pressed", String(data.saved));
-        button.setAttribute("aria-label", `${data.saved ? "Remove" : "Add"} ${name} ${data.saved ? "from" : "to"} wishlist`);
+        button.setAttribute(
+            "aria-label",
+            `${data.saved ? "Remove" : "Add"} ${name} ${data.saved ? "from" : "to"} wishlist`,
+        );
         const icon = button.querySelector("span");
         if (icon) icon.textContent = data.saved ? "♥" : "♡";
         const text = button.querySelector("em");
-        if (text) text.textContent = data.saved ? "Saved to wishlist" : "Save to wishlist";
+        if (text)
+            text.textContent = data.saved
+                ? "Saved to wishlist"
+                : "Save to wishlist";
         showToast(data.message);
     } catch (error) {
         showToast(error.message, true);
@@ -143,7 +169,12 @@ document.querySelectorAll("[data-carousel]").forEach((carousel) => {
     };
     const scrollByCard = (direction) => {
         const gap = Number.parseFloat(getComputedStyle(track).columnGap) || 0;
-        track.scrollBy({ left: direction * (track.firstElementChild.getBoundingClientRect().width + gap), behavior: "smooth" });
+        track.scrollBy({
+            left:
+                direction *
+                (track.firstElementChild.getBoundingClientRect().width + gap),
+            behavior: "smooth",
+        });
     };
     previous.addEventListener("click", () => scrollByCard(-1));
     next.addEventListener("click", () => scrollByCard(1));
@@ -155,7 +186,9 @@ document.querySelectorAll("[data-carousel]").forEach((carousel) => {
 /* ---------- Hero slideshow ---------- */
 const heroCarousel = document.querySelector("[data-hero-carousel]");
 if (heroCarousel) {
-    const slides = Array.from(heroCarousel.querySelectorAll("[data-hero-slide]"));
+    const slides = Array.from(
+        heroCarousel.querySelectorAll("[data-hero-slide]"),
+    );
     const count = document.querySelector("[data-hero-count]");
     const caption = document.querySelector("[data-hero-caption]");
     const progress = document.querySelector(".hero-progress i");
@@ -168,14 +201,19 @@ if (heroCarousel) {
     const show = (index) => {
         current = (index + slides.length) % slides.length;
         const active = slides[current];
-        heroCarousel.style.setProperty("--hero-slide-background", `url("${active.currentSrc || active.src}")`);
+        heroCarousel.style.setProperty(
+            "--hero-slide-background",
+            `url("${active.currentSrc || active.src}")`,
+        );
         slides.forEach((slide, i) => {
             slide.classList.toggle("is-active", i === current);
             slide.setAttribute("aria-hidden", String(i !== current));
         });
-        if (count) count.textContent = `${String(current + 1).padStart(2, "0")} / ${String(slides.length).padStart(2, "0")}`;
+        if (count)
+            count.textContent = `${String(current + 1).padStart(2, "0")} / ${String(slides.length).padStart(2, "0")}`;
         if (caption) caption.textContent = active.dataset.caption ?? "";
-        if (progress) progress.style.width = `${((current + 1) / slides.length) * 100}%`;
+        if (progress)
+            progress.style.width = `${((current + 1) / slides.length) * 100}%`;
     };
     const autoplay = () => {
         window.clearInterval(timer);
@@ -184,12 +222,19 @@ if (heroCarousel) {
         }
         if (toggle) {
             toggle.textContent = paused ? "PLAY" : "PAUSE";
-            toggle.setAttribute("aria-label", `${paused ? "Play" : "Pause"} banner slideshow`);
+            toggle.setAttribute(
+                "aria-label",
+                `${paused ? "Play" : "Pause"} banner slideshow`,
+            );
         }
     };
 
-    heroCarousel.querySelector("[data-hero-prev]")?.addEventListener("click", () => show(current - 1));
-    heroCarousel.querySelector("[data-hero-next]")?.addEventListener("click", () => show(current + 1));
+    heroCarousel
+        .querySelector("[data-hero-prev]")
+        ?.addEventListener("click", () => show(current - 1));
+    heroCarousel
+        .querySelector("[data-hero-next]")
+        ?.addEventListener("click", () => show(current + 1));
     heroCarousel.addEventListener("click", (event) => {
         if (event.target.closest("button")) return;
         const link = slides[current]?.dataset.link;
@@ -207,13 +252,19 @@ if (heroCarousel) {
 /* ---------- Shop filters: apply on change ---------- */
 document.querySelectorAll("[data-auto-submit]").forEach((form) => {
     form.addEventListener("change", (event) => {
-        if (event.target.matches("select, input[type=checkbox]")) form.requestSubmit();
+        if (event.target.matches("select, input[type=checkbox]"))
+            form.requestSubmit();
     });
     form.addEventListener("submit", () => {
         // Keep URLs clean: drop empty fields.
         form.querySelectorAll("input, select").forEach((field) => {
-            if (!field.value || (field.name === "sort" && field.value === "featured")) field.disabled = true;
-            if (field.type === "checkbox" && !field.checked) field.disabled = true;
+            if (
+                !field.value ||
+                (field.name === "sort" && field.value === "featured")
+            )
+                field.disabled = true;
+            if (field.type === "checkbox" && !field.checked)
+                field.disabled = true;
         });
     });
 });
@@ -226,12 +277,18 @@ if (checkout) {
     const freeOver = Number(checkout.dataset.freeOver);
     const money = (n) => `$${n.toFixed(2)}`;
     const recalc = () => {
-        const zone = checkout.querySelector('input[name="shipping_zone"]:checked');
+        const zone = checkout.querySelector(
+            'input[name="shipping_zone"]:checked',
+        );
         if (!zone) return;
         const base = subtotal - discount;
         const fee = base >= freeOver ? 0 : Number(zone.dataset.fee);
-        checkout.querySelectorAll("[data-shipping-amount]").forEach((el) => (el.textContent = fee ? money(fee) : "FREE"));
-        checkout.querySelectorAll("[data-total-amount]").forEach((el) => (el.textContent = money(base + fee)));
+        checkout
+            .querySelectorAll("[data-shipping-amount]")
+            .forEach((el) => (el.textContent = fee ? money(fee) : "FREE"));
+        checkout
+            .querySelectorAll("[data-total-amount]")
+            .forEach((el) => (el.textContent = money(base + fee)));
     };
     checkout.addEventListener("change", (event) => {
         if (event.target.name === "shipping_zone") recalc();
@@ -267,7 +324,10 @@ document.querySelectorAll("[data-variants]").forEach((box) => {
         const has = rows.children.length > 0;
         plainStock.hidden = has;
         total.hidden = !has;
-        total.querySelector("b").textContent = [...inputs].reduce((sum, i) => sum + (parseInt(i.value, 10) || 0), 0);
+        total.querySelector("b").textContent = [...inputs].reduce(
+            (sum, i) => sum + (parseInt(i.value, 10) || 0),
+            0,
+        );
     };
     const addRow = (size = "", stock = 10) => {
         const html = template.innerHTML.replaceAll("__i__", index++);
@@ -279,11 +339,18 @@ document.querySelectorAll("[data-variants]").forEach((box) => {
         return row;
     };
 
-    box.querySelector("[data-variant-add]").addEventListener("click", () => addRow().querySelector("input").focus());
+    box.querySelector("[data-variant-add]").addEventListener("click", () =>
+        addRow().querySelector("input").focus(),
+    );
     box.querySelectorAll("[data-variant-preset]").forEach((btn) =>
         btn.addEventListener("click", () => {
-            const existing = [...rows.querySelectorAll("input:not([type=number])")].map((i) => i.value.trim());
-            btn.dataset.variantPreset.split(",").filter((s) => !existing.includes(s)).forEach((s) => addRow(s));
+            const existing = [
+                ...rows.querySelectorAll("input:not([type=number])"),
+            ].map((i) => i.value.trim());
+            btn.dataset.variantPreset
+                .split(",")
+                .filter((s) => !existing.includes(s))
+                .forEach((s) => addRow(s));
         }),
     );
     rows.addEventListener("click", (e) => {
