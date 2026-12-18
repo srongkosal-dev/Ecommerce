@@ -106,11 +106,10 @@ class Order extends Model
         return $this->payment_method === 'khqr' && $this->payment_status === 'unpaid' && $this->status === 'pending';
     }
 
-    /** The owner, or the guest who placed it in this browser. */
+    /** Customers only ever see their own orders. */
     public function isVisibleTo(Request $request): bool
     {
-        return ($request->user() && $this->user_id === $request->user()->id)
-            || in_array($this->number, $request->session()->get('orders.placed', []), true);
+        return $request->user() && $this->user_id === $request->user()->id;
     }
 
     public function statusStep(): int

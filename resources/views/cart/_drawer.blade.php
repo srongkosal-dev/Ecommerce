@@ -61,7 +61,7 @@
         </div>@endif
     </dl>
     <p class="drawer-note">Delivery and discount codes are calculated at checkout.</p>
-    <a class="btn btn-primary btn-block btn-lg" href="{{ route('checkout') }}">Checkout ·
+    <a class="btn btn-primary btn-block btn-lg" href="{{ route('checkout') }}">{{ auth()->check() ? 'Checkout' : 'Sign in to buy' }} ·
         {{ money($totals['subtotal'] - $totals['discount']) }}</a>
     <a class="btn btn-outline btn-block" href="{{ route('cart.index') }}">View bag</a>
 </div>

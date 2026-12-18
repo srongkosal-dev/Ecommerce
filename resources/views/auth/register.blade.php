@@ -8,7 +8,7 @@
         <div class="auth-form">
             <div class="auth-card">
                 <h1>Create your account</h1>
-                <p>It takes less than a minute.</p>
+                <p>It takes less than a minute.{{ $buying ? ' Then you can finish your order. Your bag is saved.' : '' }}</p>
                 <form method="post" action="{{ route('register') }}">
                     @csrf
                     <label @class(['field', 'has-error' => $errors->has('name')])><span>Full name</span>

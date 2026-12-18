@@ -36,7 +36,7 @@ if (page) {
             const response = await fetch(page.dataset.statusUrl, {
                 headers: { Accept: "application/json" },
             });
-            if (response.status === 404) return window.location.reload();
+            if ([401, 404].includes(response.status)) return window.location.reload();
             if (!response.ok) throw new Error();
             const data = await response.json();
             if (data.redirect) {

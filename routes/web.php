@@ -34,16 +34,18 @@ Route::delete('/cart', [CartController::class, 'clear'])->name('cart.clear');
 Route::patch('/cart/{key}', [CartController::class, 'update'])->name('cart.update');
 Route::delete('/cart/{key}', [CartController::class, 'remove'])->name('cart.remove');
 
-// Checkout (guests welcome)
-Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout');
-Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
-Route::get('/order/{order}/thank-you', [CheckoutController::class, 'success'])->name('checkout.success');
+// Buying needs an account. Browsing and filling the bag do not.
+Route::middleware('auth')->group(function () {
+    Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout');
+    Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
+    Route::get('/order/{order}/thank-you', [CheckoutController::class, 'success'])->name('checkout.success');
 
-// Online payment. Each limit has its own name so polling does not use up the others.
-Route::get('/order/{order}/pay', [PaymentController::class, 'show'])->name('payment.show');
-Route::get('/order/{order}/payment-status', [PaymentController::class, 'status'])->middleware('throttle:120,1,pay-status')->name('payment.status');
-Route::post('/order/{order}/pay/new-code', [PaymentController::class, 'renew'])->middleware('throttle:10,1,pay-renew')->name('payment.renew');
-Route::post('/order/{order}/pay/simulate', [PaymentController::class, 'simulate'])->middleware('throttle:30,1,pay-simulate')->name('payment.simulate');
+    // Online payment. Each limit has its own name so polling does not use up the others.
+    Route::get('/order/{order}/pay', [PaymentController::class, 'show'])->name('payment.show');
+    Route::get('/order/{order}/payment-status', [PaymentController::class, 'status'])->middleware('throttle:120,1,pay-status')->name('payment.status');
+    Route::post('/order/{order}/pay/new-code', [PaymentController::class, 'renew'])->middleware('throttle:10,1,pay-renew')->name('payment.renew');
+    Route::post('/order/{order}/pay/simulate', [PaymentController::class, 'simulate'])->middleware('throttle:30,1,pay-simulate')->name('payment.simulate');
+});
 
 // Content pages
 Route::get('/about', [PageController::class, 'about'])->name('pages.about');

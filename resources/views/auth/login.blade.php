@@ -7,8 +7,8 @@
         @include('store.partials.auth-art')
         <div class="auth-form">
             <div class="auth-card">
-                <h1>Welcome back</h1>
-                <p>Sign in to track orders and check out faster.</p>
+                <h1>{{ $buying ? 'Sign in to buy' : 'Welcome back' }}</h1>
+                <p>{{ $buying ? 'You need an account to place an order. Your bag is saved.' : 'Sign in to buy and track your orders.' }}</p>
                 <form method="post" action="{{ route('login') }}">
                     @csrf
                     <label @class(['field', 'has-error' => $errors->has('email')])><span>Email</span>

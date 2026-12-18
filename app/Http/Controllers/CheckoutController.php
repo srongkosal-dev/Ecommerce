@@ -61,9 +61,6 @@ class CheckoutController extends Controller
             ]))->save();
         }
 
-        // Lets a guest view their own confirmation page.
-        $request->session()->push('orders.placed', $order->number);
-
         // Online payments are confirmed by email once the money has arrived.
         if ($order->awaitsOnlinePayment()) {
             return redirect()->route('payment.show', $order);
