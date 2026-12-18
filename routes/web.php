@@ -7,6 +7,7 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PageController;
+use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\ShopController;
@@ -37,6 +38,12 @@ Route::delete('/cart/{key}', [CartController::class, 'remove'])->name('cart.remo
 Route::get('/checkout', [CheckoutController::class, 'show'])->name('checkout');
 Route::post('/checkout', [CheckoutController::class, 'store'])->middleware('throttle:10,1')->name('checkout.store');
 Route::get('/order/{order}/thank-you', [CheckoutController::class, 'success'])->name('checkout.success');
+
+// Online payment. Each limit has its own name so polling does not use up the others.
+Route::get('/order/{order}/pay', [PaymentController::class, 'show'])->name('payment.show');
+Route::get('/order/{order}/payment-status', [PaymentController::class, 'status'])->middleware('throttle:120,1,pay-status')->name('payment.status');
+Route::post('/order/{order}/pay/new-code', [PaymentController::class, 'renew'])->middleware('throttle:10,1,pay-renew')->name('payment.renew');
+Route::post('/order/{order}/pay/simulate', [PaymentController::class, 'simulate'])->middleware('throttle:30,1,pay-simulate')->name('payment.simulate');
 
 // Content pages
 Route::get('/about', [PageController::class, 'about'])->name('pages.about');
@@ -84,6 +91,9 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('orders', [Admin\OrderController::class, 'index'])->name('orders.index');
     Route::get('orders/{order}', [Admin\OrderController::class, 'show'])->name('orders.show');
     Route::put('orders/{order}', [Admin\OrderController::class, 'update'])->name('orders.update');
+    Route::get('payments', [Admin\PaymentController::class, 'index'])->name('payments.index');
+    Route::post('payments/{payment}/check', [Admin\PaymentController::class, 'check'])->name('payments.check');
+    Route::post('payments/{payment}/handled', [Admin\PaymentController::class, 'handled'])->name('payments.handled');
     Route::get('customers', [Admin\CustomerController::class, 'index'])->name('customers.index');
     Route::get('reviews', [Admin\ReviewController::class, 'index'])->name('reviews.index');
     Route::put('reviews/{review}', [Admin\ReviewController::class, 'update'])->name('reviews.update');

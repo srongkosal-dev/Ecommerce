@@ -76,4 +76,12 @@ if (-not $NoBrowser) {
     Start-Process -WindowStyle Hidden -FilePath 'cmd.exe' -ArgumentList "/c timeout /t 2 /nobreak >nul & start `"`" $url"
 }
 
-php artisan serve --host=127.0.0.1 --port=$Port
+# Confirms KHQR payments and releases unpaid orders while the shop is open.
+# It shares this window, so closing the window stops it too.
+$worker = Start-Process php -ArgumentList 'artisan', 'schedule:work' -NoNewWindow -PassThru `
+    -RedirectStandardOutput 'storage\logs\worker.log' -RedirectStandardError 'storage\logs\worker-error.log'
+try {
+    php artisan serve --host=127.0.0.1 --port=$Port
+} finally {
+    if (-not $worker.HasExited) { taskkill /PID $worker.Id /T /F *> $null }
+}

@@ -31,7 +31,7 @@ class SettingController extends Controller
         }
         $data = $request->validate($rules);
 
-        if (! $request->boolean('payment_cod') && ! $request->boolean('payment_aba')) {
+        if (! $request->boolean('payment_khqr') && ! $request->boolean('payment_cod') && ! $request->boolean('payment_aba')) {
             return back()->withErrors(['payment_cod' => 'Keep at least one payment method switched on.'])->withInput();
         }
         foreach (config('shop.groups') as $fields) {

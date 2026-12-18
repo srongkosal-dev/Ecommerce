@@ -32,6 +32,7 @@ return [
         'shipping_days_province' => '2–4 days',
 
         // Payments
+        'payment_khqr' => 1,
         'payment_cod' => 1,
         'payment_aba' => 1,
         'aba_account_name' => env('SHOP_ABA_ACCOUNT_NAME', 'KHMER SPOT SHOP'),
@@ -68,8 +69,9 @@ return [
             'shipping_days_province' => ['Provinces delivery time', 'text'],
         ],
         'Payments' => [
+            'payment_khqr' => ['Accept KHQR online payment (confirmed automatically)', 'bool'],
             'payment_cod' => ['Accept cash on delivery', 'bool'],
-            'payment_aba' => ['Accept ABA Pay / KHQR transfer', 'bool'],
+            'payment_aba' => ['Accept ABA bank transfer (you confirm it yourself)', 'bool'],
             'aba_account_name' => ['ABA account name', 'text'],
             'aba_account_number' => ['ABA account number', 'text'],
         ],

@@ -10,6 +10,8 @@ export default defineConfig({
                 'resources/js/app.js',
                 'resources/css/store.css',
                 'resources/js/store.js',
+                'resources/css/pay.css',
+                'resources/js/pay.js',
             ],
             refresh: true,
         }),

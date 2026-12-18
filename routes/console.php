@@ -2,9 +2,11 @@
 
 use App\Models\Banner;
 use App\Models\Product;
+use App\Services\Payments\PaymentService;
 use Database\Seeders\ShopSeeder;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -35,3 +37,12 @@ Artisan::command('shop:setup', function () {
         $this->call('storage:link');
     }
 })->purpose('Prepare the database and storage for Khmer Spot Shop');
+
+// Confirms payments even when the customer closed the page, and cancels
+// orders that were never paid so their stock can be sold again.
+Artisan::command('payments:sync', function (PaymentService $payments) {
+    $done = $payments->sync();
+    $this->info("Checked {$done['checked']}, paid {$done['paid']}, cancelled {$done['cancelled']}.");
+})->purpose('Check open KHQR payments and release unpaid orders');
+
+Schedule::command('payments:sync')->everyMinute()->withoutOverlapping(10);

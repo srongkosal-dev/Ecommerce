@@ -103,8 +103,34 @@ class OrderPlacer
         return $order->load('items');
     }
 
+    /**
+     * Cancels an order once and puts its items back in stock. $allowed is
+     * checked on the locked row, so a payment that lands at the same moment wins.
+     *
+     * @param  callable(Order): bool  $allowed
+     */
+    public function cancel(Order $order, callable $allowed, bool $releaseCoupon = false): bool
+    {
+        $cancelled = DB::transaction(function () use ($order, $allowed, $releaseCoupon) {
+            $fresh = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if ($fresh->status === 'cancelled' || ! $allowed($fresh)) {
+                return false;
+            }
+            $fresh->update(['status' => 'cancelled']);
+            $this->restock($fresh->load('items'));
+            if ($releaseCoupon && $fresh->coupon_code) {
+                Coupon::where('code', $fresh->coupon_code)->where('used_count', '>', 0)->decrement('used_count');
+            }
+
+            return true;
+        });
+        $order->refresh();
+
+        return $cancelled;
+    }
+
     /** Puts stock back when an order is cancelled. */
-    public function restock(Order $order): void
+    private function restock(Order $order): void
     {
         DB::transaction(function () use ($order) {
             foreach ($order->items as $item) {

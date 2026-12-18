@@ -23,7 +23,9 @@
         <p style="margin:0;color:#555">{{ $order->shipping_address }}, {{ $order->shipping_city }} · {{ $order->customer_phone }}</p>
         <p style="margin:18px 0 4px"><strong>Payment</strong></p>
         <p style="margin:0;color:#555">{{ $order->paymentMethodLabel() }}</p>
-        @if ($order->payment_method === 'aba')
+        @if ($order->payment_status === 'paid')
+            <p style="margin:8px 0 0;color:#15803d"><strong>Payment received. Thank you!</strong></p>
+        @elseif ($order->payment_method === 'aba')
             <p style="margin:8px 0 0;color:#555">Please send ${{ number_format((float) $order->total, 2) }} to {{ setting('aba_account_name') }} ({{ setting('aba_account_number') }}) with reference <strong>{{ $order->number }}</strong>.</p>
         @endif
         <p style="margin:24px 0 0;color:#777;font-size:12px">Questions? Reply to this email or call {{ setting('contact_phone') }}.</p>

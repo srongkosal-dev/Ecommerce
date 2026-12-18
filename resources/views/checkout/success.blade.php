@@ -1,14 +1,19 @@
 @extends('layouts.store')
 
-@section('title', 'Thank you for your order')
+@section('title', $order->status === 'cancelled' ? 'Order cancelled' : 'Thank you for your order')
 @section('body_class', 'page-success')
 
 @section('content')
     <div class="container" style="max-width: 980px">
         <section class="success-hero">
+            @if ($order->status === 'cancelled')
+                <h1>This order was cancelled</h1>
+                <p>@if ($order->payment_status === 'paid')We received your payment after the order was cancelled. We will contact you on <strong>{{ $order->customer_phone }}</strong> to refund it.@elseif ($order->payment_method === 'khqr')We did not receive a payment in time, so the items went back on sale. You can order again any time.@else If this is a surprise, please contact us.@endif</p>
+            @else
             <div class="success-icon"><x-icon name="check" :size="36" :stroke="2.5" /></div>
             <h1>Thank you, {{ Str::before($order->customer_name, ' ') }}!</h1>
             <p>Your order is confirmed. We've sent the details to <strong>{{ $order->customer_email }}</strong> and will call <strong>{{ $order->customer_phone }}</strong> before delivery.</p>
+            @endif
             <span class="order-number">Order {{ $order->number }}</span>
         </section>
 

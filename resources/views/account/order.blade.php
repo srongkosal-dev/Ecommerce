@@ -19,6 +19,13 @@
                 <div class="panel">@include('store.partials.order-tracker', ['order' => $order])</div>
 
                 @include('store.partials.aba-box', ['order' => $order])
+                @if ($order->awaitsOnlinePayment())
+                    <div class="pay-box">
+                        <strong>Payment needed</strong>
+                        <p style="margin: 6px 0 12px">Pay {{ money($order->total) }} by KHQR to confirm this order. Unpaid orders are cancelled automatically.</p>
+                        <a class="btn btn-accent" href="{{ route('payment.show', $order) }}">Pay now</a>
+                    </div>
+                @endif
 
                 <div class="panel">
                     <table class="line-table">
@@ -48,7 +55,7 @@
                 </div>
 
                 <div style="display: flex; flex-wrap: wrap; gap: 10px">
-                    @if ($order->isCancellable())
+                    @if ($order->isCancellableByCustomer())
                         <form method="post" action="{{ route('account.order.cancel', $order) }}" data-confirm="Cancel this order? Items go back into stock.">
                             @csrf
                             <button class="btn btn-outline" type="submit">Cancel order</button>

@@ -113,7 +113,7 @@ class ShopTest extends TestCase
         $this->get('/')->assertSee('Spot Shop KH');
         $ball = Product::where('slug', 'pro-match-football')->first();
         $this->post('/cart', ['product_id' => $ball->id, 'quantity' => 3]);
-        $this->get('/checkout')->assertOk()->assertSee('$3.50')->assertDontSee('ABA Pay / KHQR transfer');
+        $this->get('/checkout')->assertOk()->assertSee('$3.50')->assertDontSee('ABA bank transfer');
         $this->post('/checkout', $this->checkoutData(['payment_method' => 'aba']))->assertSessionHasErrors('payment_method');
         $this->post('/checkout', $this->checkoutData())->assertRedirect();
         $this->assertSame('3.50', Order::latest('id')->first()->shipping);
